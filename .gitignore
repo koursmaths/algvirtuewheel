@@ -3,10 +3,11 @@
 # on disk for day-to-day editing, so it stays out of the repo.
 Alg_Virt_WhLL.html
 
-# Qoder IDE local browser profile used for headless screenshot checks.
-# It holds cookies, session storage and cache databases, so it must never
+# Qoder IDE local browser profiles used for headless screenshot checks.
+# They hold cookies, session storage and cache databases, so they must never
 # be committed.
 .qoder/chrome-shot*/
+.qoder/verify-profile/
 
 # Local tooling leftovers
 *.log

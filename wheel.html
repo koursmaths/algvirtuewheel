@@ -1,0 +1,3660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Algebraic Virtue Wheel — Cook a Virtue</title>
+<style>
+    /* =============================================================
+       THE ALGEBRAIC VIRTUE WHEEL — wheel.html
+       Start view : a fine multi-ring wheel filling the page, with a
+                    wobbling membrane as the disc at its centre.
+       Cook view  : an Egyptian control plate (reference artwork
+                    public/image_71f20e13.jpg) whose knobs raise the
+                    level of every quality required by the target,
+                    with the wheel turning at the bottom of the page.
+       ============================================================= */
+
+    /* ---------- THEME TOKENS ---------- */
+    :root {
+        --bg: #04070b;
+        --bg-2: #08131a;
+        --ink: #dff2fb;
+        --ink-dim: #7f97a5;
+        --accent: #29e6ff;
+        --accent-rgb: 41, 230, 255;
+        --warn: #ff5d5d;
+        --gold: #e8b545;
+        --canvas-font: 'Courier New', monospace;
+        --ui-font: 'Segoe UI', system-ui, sans-serif;
+
+        /* control plate materials */
+        --plate: #4f7a6f;
+        --plate-hi: #7fa89a;
+        --plate-lo: #21403a;
+        --rust: #8a4a22;
+        --rust-2: #b5652d;
+        --rust-soft: rgba(138, 74, 34, .40);
+        --rust-soft2: rgba(181, 101, 45, .30);
+        --brass: #c9a227;
+        --brass-hi: #f3dc8a;
+        --brass-lo: #6d5312;
+        --turq: #17a3b8;
+        --turq-hi: #7ef0ff;
+        --bakelite: #b3161c;
+        --bakelite-hi: #ff6a63;
+        --meter-face: #e8dcbb;
+        --meter-ink: #2a2118;
+        --engrave: #d8c48a;
+        --screw: #b9b3a4;
+
+        /* shared with index.html (avw-text-scale). JS writes the ratio here, so
+           every engraved word on the kiln plate answers to the same setting the
+           console uses -- Compact / Standard / Large mean the same thing on both
+           pages. */
+        --txt: 1;
+    }
+
+    body[data-theme='egyptian'] {
+        --bg: #0b0803;
+        --bg-2: #1a1206;
+        --ink: #f6e3b4;
+        --ink-dim: #b39a6a;
+        --accent: #e8b545;
+        --accent-rgb: 232, 181, 69;
+        --warn: #d9542f;
+        --canvas-font: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+        --plate: #5d8478;
+        --plate-hi: #86ada0;
+        --plate-lo: #233f38;
+        --rust: #7e451f;
+        --rust-2: #ad6330;
+        --rust-soft: rgba(126, 69, 31, .38);
+        --rust-soft2: rgba(173, 99, 48, .28);
+        --engrave: #f0d69a;
+    }
+
+    body[data-theme='vintage'] {
+        --bg: #0d0a07;
+        --bg-2: #1c1610;
+        --ink: #ffe9c9;
+        --ink-dim: #a89274;
+        --accent: #ffb43d;
+        --accent-rgb: 255, 180, 61;
+        --warn: #c8502f;
+        --canvas-font: Georgia, 'Times New Roman', serif;
+        --plate: #6b6f4f;
+        --plate-hi: #9aa077;
+        --plate-lo: #2c2f1e;
+        --rust: #7a4a26;
+        --rust-2: #a76a37;
+        --rust-soft: rgba(122, 74, 38, .36);
+        --rust-soft2: rgba(167, 106, 55, .26);
+        --brass: #b9932f;
+        --turq: #2f8f86;
+        --meter-face: #f2e6c2;
+        --engrave: #e6cf94;
+    }
+
+    /* ---------- BASE ---------- */
+    * { box-sizing: border-box; }
+
+    html, body {
+        height: 100%;
+        margin: 0;
+    }
+
+    body {
+        background:
+            radial-gradient(ellipse 120% 90% at 50% 42%, rgba(var(--accent-rgb), .07), transparent 62%),
+            radial-gradient(ellipse 90% 70% at 50% 118%, rgba(var(--accent-rgb), .1), transparent 70%),
+            linear-gradient(165deg, var(--bg-2), var(--bg) 55%, #000);
+        color: var(--ink);
+        font-family: var(--ui-font);
+        overflow: hidden;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    /* faint paper grid, so the dark field is never flat */
+    body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+            linear-gradient(rgba(var(--accent-rgb), .045) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(var(--accent-rgb), .045) 1px, transparent 1px);
+        background-size: 46px 46px, 46px 46px;
+        mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, #000 20%, transparent 78%);
+        z-index: 0;
+    }
+
+    .app { position: fixed; inset: 0; z-index: 1; }
+
+    .view { position: absolute; inset: 0; display: none; }
+    .view.active { display: block; }
+
+    button, select, input { font-family: inherit; color: inherit; }
+
+    /* ---------- SHARED CHROME ---------- */
+    .masthead {
+        position: absolute;
+        top: 0; left: 0; right: 0;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 18px;
+        padding: 18px 26px;
+        pointer-events: none;
+        z-index: 6;
+    }
+
+    .masthead > * { pointer-events: auto; }
+
+    .brand h1 {
+        margin: 0;
+        font-size: clamp(15px, 1.5vw, 24px);
+        font-family: var(--canvas-font);
+        letter-spacing: .22em;
+        text-transform: uppercase;
+        font-weight: 600;
+        color: var(--ink);
+        text-shadow: 0 0 18px rgba(var(--accent-rgb), .45);
+    }
+
+    .brand .sub {
+        margin-top: 4px;
+        /* every word in this app answers to the console's text-size setting */
+        font-size: calc(11.5px * var(--txt));
+        letter-spacing: .28em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+    }
+
+    .picker-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        /* the chips wrap onto a second line instead of being squeezed or cut */
+        flex-wrap: wrap;
+        background: rgba(0, 0, 0, .42);
+        border: 1px solid rgba(var(--accent-rgb), .3);
+        border-radius: 4px;
+        padding: 7px 10px;
+        backdrop-filter: blur(6px);
+    }
+
+    .picker-row label {
+        font-size: calc(11px * var(--txt));
+        letter-spacing: .2em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+    }
+
+    select {
+        background: rgba(0, 0, 0, .55);
+        border: 1px solid rgba(var(--accent-rgb), .38);
+        border-radius: 3px;
+        padding: 5px 8px;
+        font-size: calc(13.5px * var(--txt));
+        letter-spacing: .06em;
+        cursor: pointer;
+        outline: none;
+    }
+
+    select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(var(--accent-rgb), .28); }
+
+    .seg { display: inline-flex; gap: 4px; }
+
+    .chip-btn {
+        background: rgba(0, 0, 0, .45);
+        border: 1px solid rgba(var(--accent-rgb), .28);
+        border-radius: 3px;
+        color: var(--ink-dim);
+        font-size: calc(11.5px * var(--txt));
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        padding: 6px 9px;
+        /* a chip is cut to its label: no wrapping, no clipped last letter */
+        white-space: nowrap;
+        cursor: pointer;
+        transition: color .18s, border-color .18s, background .18s, transform .18s;
+    }
+
+    .chip-btn:hover { color: var(--ink); border-color: rgba(var(--accent-rgb), .6); transform: translateY(-1px); }
+    .chip-btn.active { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+
+    /* ---------- KEY BUTTONS ---------- */
+    .btn {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 13px 24px;
+        font-size: calc(14px * var(--txt));
+        letter-spacing: .2em;
+        text-transform: uppercase;
+        text-decoration: none;
+        color: var(--ink);
+        background: linear-gradient(180deg, rgba(var(--accent-rgb), .16), rgba(0, 0, 0, .5));
+        border: 1px solid rgba(var(--accent-rgb), .45);
+        border-radius: 4px;
+        cursor: pointer;
+        transition: transform .16s ease, box-shadow .2s ease, border-color .2s ease;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 6px 18px rgba(0, 0, 0, .5);
+    }
+
+    .btn:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 0 22px rgba(var(--accent-rgb), .35), inset 0 1px 0 rgba(255, 255, 255, .16); }
+    .btn:active { transform: translateY(0); }
+    .btn:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(var(--accent-rgb), .5); }
+
+    .btn.primary {
+        background: linear-gradient(180deg, rgba(var(--accent-rgb), .34), rgba(var(--accent-rgb), .08));
+        border-color: var(--accent);
+        font-weight: 600;
+    }
+
+    .btn.ghost { background: rgba(0, 0, 0, .35); border-color: rgba(var(--accent-rgb), .22); color: var(--ink-dim); }
+    .btn.ghost:hover { color: var(--ink); }
+
+    .btn .glyph { font-size: 15px; line-height: 1; }
+
+    /* =============================================================
+       START VIEW — the wheel fills the whole page
+       ============================================================= */
+    #viewStart { overflow: hidden; }
+
+    .stage { position: absolute; inset: 0; }
+
+    .stage canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+    }
+
+    /* the block rides above every instrument -- the hub, the print, the
+       masthead, the dock, the ledger -- so a drop is never lost behind the
+       skin it is being dropped onto. Only the modal layers stay above it. */
+    #fxCanvas { pointer-events: none; z-index: 20; }
+
+    /* the hub: membrane disc + printed result, sized by JS from --hub */
+    .hub {
+        position: absolute;
+        left: 50%; top: 50%;
+        width: var(--hub, 320px);
+        height: var(--hub, 320px);
+        transform: translate(-50%, -50%);
+        display: grid;
+        place-items: center;
+        z-index: 3;
+    }
+
+    .hub .membrane-wrap { position: absolute; inset: 0; }
+    .hub canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    /* the print is stretched across the skin and its lines are centred inside
+       it: shrink-to-fit would let one long nowrap formula drag the whole block
+       off the middle of the membrane, and the reading would miss the hub */
+    .print {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        text-align: center;
+        z-index: 4;
+        pointer-events: none;
+    }
+
+    /* a soft dark vignette under the lettering, so the print stays readable
+       on top of a skin that is constantly moving */
+    .print::before {
+        content: '';
+        position: absolute;
+        inset: -24% -34%;
+        border-radius: 50%;
+        background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, .82), rgba(0, 0, 0, .42) 52%, transparent 76%);
+        filter: blur(7px);
+        z-index: -1;
+    }
+
+    .print .tag {
+        font-size: var(--print-tag, 9px);
+        letter-spacing: .3em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+    }
+
+    .print .name {
+        font-family: var(--canvas-font);
+        font-size: var(--print-name, clamp(20px, 2.4vw, 40px));
+        letter-spacing: .06em;
+        line-height: 1.1;
+        margin-top: 6px;
+        color: var(--accent);
+        text-shadow: 0 0 24px rgba(var(--accent-rgb), .6), 0 0 60px rgba(var(--accent-rgb), .3);
+        white-space: nowrap;
+    }
+
+    .print .name.negative { color: var(--warn); text-shadow: 0 0 24px rgba(255, 93, 93, .6); }
+
+    .print .formula {
+        margin-top: 7px;
+        font-size: var(--print-formula, 10px);
+        letter-spacing: .14em;
+        color: var(--ink-dim);
+        white-space: nowrap;
+    }
+
+    /* the minimum percentage the dropped step has to clear, printed on the
+       skin under the cooked virtue. This is the reading that outlives the
+       block, so it is set large -- the cooked name above it stays the biggest
+       word, and the number never has to fight the ingredient labels. */
+    .print .need {
+        display: none;
+        align-items: baseline;
+        justify-content: center;
+        /* a long virtue name wraps under the figure instead of spilling off the
+           skin: a definite width is what lets it wrap at all, since .print is
+           sized by its own content */
+        flex-wrap: wrap;
+        gap: 1px .45em;
+        max-width: calc(var(--hub, 320px) * 0.72);
+        margin: 2px auto 0;
+    }
+
+    .print .need.show { display: flex; }
+
+    .print .need b {
+        font-family: var(--canvas-font);
+        font-size: var(--print-need, clamp(17px, 2.1vw, 30px));
+        font-weight: 700;
+        letter-spacing: .02em;
+        line-height: 1;
+        color: var(--gold);
+        text-shadow: 0 0 16px rgba(232, 181, 69, .72), 0 0 42px rgba(232, 181, 69, .28);
+    }
+
+    .print .need b.met { color: #57e08a; text-shadow: 0 0 16px rgba(87, 224, 138, .62); }
+
+    .print .need span {
+        font-size: var(--print-formula, 10px);
+        letter-spacing: .2em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+    }
+
+    /* the number lands a beat after the block, so it arrives with a stamp */
+    .print .need.pop b { animation: needPop .52s cubic-bezier(.16, .9, .2, 1) both; }
+
+    @keyframes needPop {
+        0%   { transform: scale(1.75); opacity: 0; filter: blur(5px); }
+        55%  { transform: scale(.94);  opacity: 1; filter: blur(0); }
+        100% { transform: scale(1); }
+    }
+
+    /* stamped-in flash when an arc lands on the hub */
+    .print.stamped { animation: stamp .9s cubic-bezier(.16, .9, .2, 1); }
+
+    @keyframes stamp {
+        0%   { transform: translateY(-50%) scale(1.55); filter: blur(6px); opacity: 0; }
+        35%  { transform: translateY(-50%) scale(.94);  filter: blur(0);    opacity: 1; }
+        60%  { transform: translateY(-50%) scale(1.04); }
+        100% { transform: translateY(-50%) scale(1); }
+    }
+
+    /* the dock is a shell, not the button bar itself: the buttons live in a
+       body that can be folded away, with an arrow tab on its top edge and one on
+       its bottom edge, so the group hides or returns from either side */
+    .start-dock {
+        position: absolute;
+        left: 50%;
+        bottom: 26px;
+        transform: translateX(-50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        z-index: 7;
+        max-width: 96vw;
+    }
+
+    .dock-body {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        background: rgba(0, 0, 0, .5);
+        border: 1px solid rgba(var(--accent-rgb), .26);
+        border-radius: 6px;
+        backdrop-filter: blur(9px);
+        flex-wrap: wrap;
+        justify-content: center;
+        max-width: 94vw;
+    }
+
+    .dock-fold {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        width: 52px;
+        height: 16px;
+        padding: 0;
+        background: rgba(0, 0, 0, .55);
+        border: 1px solid rgba(var(--accent-rgb), .3);
+        color: var(--ink-dim);
+        font-size: 9px;
+        line-height: 1;
+        cursor: pointer;
+        backdrop-filter: blur(9px);
+        transition: color .18s, border-color .18s, background .18s;
+    }
+
+    .dock-fold:hover { color: var(--ink); border-color: rgba(var(--accent-rgb), .7); background: rgba(0, 0, 0, .72); }
+    .dock-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .dock-fold.up { border-radius: 6px 6px 0 0; border-bottom: none; }
+    .dock-fold.down { border-radius: 0 0 6px 6px; border-top: none; }
+
+    .dock-fold .fx {
+        display: none;
+        font-size: calc(8.5px * var(--txt));
+        letter-spacing: .18em;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .start-dock.folded .dock-body { display: none; }
+
+    /* folded, the two tabs join into one handle the same width, and the arrows
+       turn inward to say there is a group underneath waiting to come back */
+    .start-dock.folded { align-items: stretch; }
+    .start-dock.folded .dock-fold { width: auto; height: 20px; padding: 0 12px; }
+    .start-dock.folded .dock-fold.up { border-bottom: 1px solid rgba(var(--accent-rgb), .3); }
+    .start-dock.folded .dock-fold.up .fx { display: inline; }
+
+    .hint-strip {
+        position: absolute;
+        left: 26px;
+        bottom: 26px;
+        font-size: calc(11.5px * var(--txt));
+        letter-spacing: .18em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+        z-index: 6;
+        max-width: 30ch;
+        line-height: 1.9;
+    }
+
+    .hint-strip b { color: var(--accent); font-weight: 600; }
+
+    /* =============================================================
+       COOK VIEW — the Egyptian control plate
+       ============================================================= */
+    #viewCook { display: none; }
+    #viewCook.active { display: block; }
+
+    /* the wheel keeps turning behind everything, anchored so that only
+       its upper arc rises out of the bottom edge of the page */
+    .cook-wheel-backdrop {
+        position: absolute;
+        left: 50%;
+        bottom: 0;
+        width: 150vmin;
+        height: 150vmin;
+        transform: translate(-50%, 58%);
+        pointer-events: none;
+        z-index: 1;
+        opacity: .85;
+        filter: drop-shadow(0 -18px 40px rgba(var(--accent-rgb), .22));
+    }
+
+    .cook-wheel-backdrop canvas { width: 100%; height: 100%; display: block; }
+
+    .cook-shell {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template-rows: auto 1fr;
+        z-index: 3;
+        pointer-events: none;
+    }
+
+    .cook-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 14px 22px;
+        pointer-events: auto;
+        flex-wrap: wrap;
+    }
+
+    .cook-stage {
+        display: grid;
+        place-items: center;
+        padding: 4px 16px 16px;
+        min-height: 0;
+        overflow: auto;
+    }
+
+    /* ---------- THE PLATE ---------- */
+    .plate {
+        position: relative;
+        /* one variable drives both axes, so the plate can never be squeezed
+           out of square by a short window; the floor is what keeps the top
+           band roomy -- below it the stage scrolls instead of crushing the
+           panel into the knob ring */
+        --plate-size: clamp(620px, min(94vw, calc(100vh - 170px)), 1080px);
+        /* --u is one hundredth of the plate. Every instrument on the panel
+           is sized from it, so the composition is identical at 620px and at
+           1080px: the meter band can never outgrow the space reserved for it,
+           and the knob ring can never climb into it. */
+        --u: calc(var(--plate-size) / 100);
+        /* How many virtues this target needs decides how big each knob may be:
+           a four-ingredient cook gets large easy knobs and large engraving, a
+           twelve-ingredient synthesis has to share the same plate. buildPlate
+           writes these three from ringSpec(n). */
+        --knob: calc(var(--u) * 6.1);
+        --slot: calc(var(--u) * 11);
+        --cap: 1.7;
+        --val: 1.9;
+        width: var(--plate-size);
+        aspect-ratio: 1 / 1;
+        max-height: var(--plate-size);
+        border-radius: 26px;
+        pointer-events: auto;
+        isolation: isolate;
+        background-color: var(--plate);
+        background-image:
+            /* rust blooms: small, broken patches that thicken toward the edge */
+            radial-gradient(circle at 8% 12%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, .5) 100%),
+            radial-gradient(circle at 92% 88%, rgba(0, 0, 0, 0) 54%, rgba(0, 0, 0, .52) 100%),
+            radial-gradient(ellipse 5% 3% at 14% 78%, var(--rust-soft) 0 46%, transparent 78%),
+            radial-gradient(ellipse 4% 6% at 84% 26%, var(--rust-soft) 0 42%, transparent 76%),
+            radial-gradient(ellipse 3% 2% at 62% 94%, var(--rust-soft2) 0 48%, transparent 80%),
+            radial-gradient(ellipse 2.5% 4% at 4% 44%, var(--rust-soft2) 0 44%, transparent 78%),
+            radial-gradient(ellipse 3% 2% at 30% 6%, var(--rust-soft) 0 40%, transparent 76%),
+            radial-gradient(ellipse 2% 3% at 96% 62%, var(--rust-soft2) 0 44%, transparent 78%),
+            radial-gradient(ellipse 4% 2% at 44% 98%, var(--rust-soft) 0 40%, transparent 74%),
+            /* speckle corrosion */
+            radial-gradient(circle 2px at 22% 31%, rgba(122, 66, 30, .85) 0 60%, transparent 62%),
+            radial-gradient(circle 3px at 37% 66%, rgba(122, 66, 30, .7) 0 60%, transparent 62%),
+            radial-gradient(circle 2px at 71% 47%, rgba(122, 66, 30, .8) 0 60%, transparent 62%),
+            radial-gradient(circle 4px at 55% 18%, rgba(90, 50, 24, .6) 0 60%, transparent 62%),
+            radial-gradient(circle 2px at 83% 71%, rgba(122, 66, 30, .75) 0 60%, transparent 62%),
+            radial-gradient(circle 3px at 12% 58%, rgba(90, 50, 24, .6) 0 60%, transparent 62%),
+            /* brushed patina sheen */
+            repeating-linear-gradient(115deg, rgba(255, 255, 255, .05) 0 2px, rgba(0, 0, 0, .05) 2px 5px),
+            linear-gradient(155deg, var(--plate-hi), var(--plate) 38%, var(--plate-lo));
+        box-shadow:
+            inset 0 3px 0 rgba(255, 255, 255, .18),
+            inset 0 -6px 14px rgba(0, 0, 0, .55),
+            inset 6px 0 16px rgba(0, 0, 0, .35),
+            inset -6px 0 16px rgba(0, 0, 0, .35),
+            0 30px 70px rgba(0, 0, 0, .72);
+    }
+
+    /* inner recessed frame, like a stamped bezel */
+    .plate::before {
+        content: '';
+        position: absolute;
+        inset: calc(var(--u) * 1.8);
+        border-radius: 18px;
+        border: 1px solid rgba(0, 0, 0, .35);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), inset 0 0 40px rgba(0, 0, 0, .35);
+        pointer-events: none;
+    }
+
+    .plate > * { position: absolute; }
+
+    /* corner screws */
+    .screw {
+        width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4);
+        border-radius: 50%;
+        background:
+            linear-gradient(90deg, transparent 42%, rgba(0, 0, 0, .55) 42% 58%, transparent 58%),
+            radial-gradient(circle at 35% 30%, #e8e3d4, var(--screw) 55%, #4a463d);
+        box-shadow: inset 0 -1px 2px rgba(0, 0, 0, .6), 0 2px 4px rgba(0, 0, 0, .55);
+    }
+
+    .screw.tl { top: calc(var(--u) * 2.6); left: calc(var(--u) * 2.6); }
+    .screw.tr { top: calc(var(--u) * 2.6); right: calc(var(--u) * 2.6); transform: rotate(38deg); }
+    .screw.bl { bottom: calc(var(--u) * 2.6); left: calc(var(--u) * 2.6); transform: rotate(-24deg); }
+    .screw.br { bottom: calc(var(--u) * 2.6); right: calc(var(--u) * 2.6); transform: rotate(64deg); }
+
+    /* ---------- ENGRAVED NAMEPLATES ---------- */
+    .nameplate {
+        padding: calc(var(--u) * .35) calc(var(--u) * 1);
+        border-radius: 3px;
+        font-family: var(--canvas-font);
+        letter-spacing: .12em;
+        color: var(--meter-ink);
+        background: linear-gradient(180deg, var(--brass-hi), var(--brass) 45%, var(--brass-lo));
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -1px 0 rgba(0, 0, 0, .4), 0 2px 5px rgba(0, 0, 0, .5);
+        text-shadow: 0 1px 0 rgba(255, 255, 255, .35);
+        white-space: nowrap;
+        font-size: max(calc(11px * var(--txt)), calc(var(--u) * 1.55));
+        text-transform: uppercase;
+    }
+
+    /* ---------- KNOBS ---------- */
+    .knob-slot {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: calc(var(--u) * .45);
+        width: var(--slot);
+        transform: translate(-50%, -50%);
+    }
+
+    .knob {
+        position: relative;
+        width: var(--knob); height: var(--knob);
+        border-radius: 50%;
+        cursor: ns-resize;
+        touch-action: none;
+        background:
+            radial-gradient(circle at 34% 26%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 46%),
+            conic-gradient(from 210deg, var(--brass-lo), var(--brass-hi) 22%, var(--brass) 46%, var(--brass-lo) 72%, var(--brass-hi) 92%, var(--brass-lo)),
+            radial-gradient(circle at 50% 50%, var(--brass) 58%, var(--brass-lo) 100%);
+        box-shadow:
+            inset 0 0 0 2px rgba(0, 0, 0, .28),
+            inset 0 -4px 8px rgba(0, 0, 0, .5),
+            0 5px 12px rgba(0, 0, 0, .6);
+        transition: box-shadow .18s;
+    }
+
+    /* knurled collar */
+    .knob::before {
+        content: '';
+        position: absolute;
+        inset: calc(var(--knob) * -.11);
+        border-radius: 50%;
+        background: repeating-conic-gradient(from 0deg, rgba(0, 0, 0, .42) 0deg 3deg, rgba(255, 255, 255, .16) 3deg 6deg);
+        opacity: .55;
+        z-index: -1;
+    }
+
+    /* the pointer / indicator line -- all of it measured off the knob, so a
+       bigger knob gets a bigger pointer instead of a hairline on a drum */
+    .knob::after {
+        content: '';
+        position: absolute;
+        left: 50%; top: calc(var(--knob) * .13);
+        width: calc(var(--knob) * .063); height: calc(var(--knob) * .33);
+        margin-left: calc(var(--knob) * -.0315);
+        border-radius: 2px;
+        background: linear-gradient(180deg, #fff, var(--turq-hi));
+        box-shadow: 0 0 8px rgba(255, 255, 255, .8);
+        transform-origin: 50% calc(var(--knob) * .367);
+        transform: rotate(var(--turn, 0deg));
+    }
+
+    .knob.turq {
+        background:
+            radial-gradient(circle at 34% 26%, rgba(255, 255, 255, .7), rgba(255, 255, 255, 0) 44%),
+            radial-gradient(circle at 50% 55%, var(--turq-hi) 0 26%, var(--turq) 52%, #06333a 100%);
+        box-shadow: inset 0 0 0 3px var(--brass-lo), inset 0 -4px 10px rgba(0, 0, 0, .55), 0 5px 12px rgba(0, 0, 0, .6);
+    }
+
+    .knob.red {
+        background:
+            radial-gradient(circle at 34% 26%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 42%),
+            radial-gradient(circle at 50% 55%, var(--bakelite-hi) 0 22%, var(--bakelite) 55%, #4c0206 100%);
+        box-shadow: inset 0 0 0 3px #2a0203, inset 0 -4px 10px rgba(0, 0, 0, .6), 0 5px 12px rgba(0, 0, 0, .6);
+    }
+
+    .knob:hover { box-shadow: inset 0 0 0 2px rgba(var(--accent-rgb), .55), inset 0 -4px 8px rgba(0, 0, 0, .5), 0 6px 16px rgba(0, 0, 0, .7); }
+
+    .knob-slot:focus-visible { outline: 1px dashed var(--accent); outline-offset: 4px; }
+
+    .knob-slot .cap {
+        /* a floor in pixels: the plate may be small, the engraving may not */
+        font-size: max(calc(11px * var(--txt)), calc(var(--u) * var(--cap)));
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: var(--engrave);
+        text-shadow: 0 1px 1px rgba(0, 0, 0, .8);
+        text-align: center;
+        line-height: 1.15;
+    }
+
+    .knob-slot .val {
+        font-family: var(--canvas-font);
+        font-size: max(calc(11px * var(--txt)), calc(var(--u) * var(--val)));
+        color: var(--ink);
+        text-shadow: 0 0 8px rgba(var(--accent-rgb), .7);
+        white-space: nowrap;
+    }
+
+    .knob-slot.shortfall .val { color: var(--warn); text-shadow: 0 0 8px rgba(255, 93, 93, .7); }
+    .knob-slot.reached .val { color: var(--accent); }
+
+    /* the ring of tick marks a knob sits in, drawn per slot */
+    .knob-slot .dial-ticks {
+        position: absolute;
+        top: calc(var(--knob) * -.125); left: 50%;
+        width: calc(var(--knob) * 1.35); height: calc(var(--knob) * 1.35);
+        margin-left: calc(var(--knob) * -.675);
+        border-radius: 50%;
+        background: repeating-conic-gradient(from -120deg, rgba(0, 0, 0, .5) 0deg 1.2deg, transparent 1.2deg 15deg);
+        mask-image: radial-gradient(circle, transparent 0 46%, #000 47% 52%, transparent 53%);
+        pointer-events: none;
+    }
+
+    /* ---------- ANALOG NEEDLE METERS (top strip of the plate) ---------- */
+    /* nowrap on purpose: the row is sized from --u, so it always fits and can
+       never fold a third gauge down into the knob ring */
+    .meter-row {
+        display: flex;
+        gap: calc(var(--u) * 2.2);
+        align-items: flex-start;
+        justify-content: center;
+        flex-wrap: nowrap;
+    }
+
+    .meter {
+        width: calc(var(--u) * 15);
+        padding: calc(var(--u) * .7) calc(var(--u) * .9) calc(var(--u) * .6);
+        border-radius: 8px 8px 4px 4px;
+        background: linear-gradient(180deg, #38383a, #1b1b1d);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(0, 0, 0, .6), 0 6px 14px rgba(0, 0, 0, .6);
+    }
+
+    .meter .face {
+        border-radius: 4px;
+        background:
+            radial-gradient(circle at 50% 120%, rgba(0, 0, 0, .12), transparent 60%),
+            linear-gradient(180deg, #f6ecd0, var(--meter-face) 70%, #cbb98c);
+        padding: calc(var(--u) * .45) calc(var(--u) * .55) 0;
+        position: relative;
+    }
+
+    /* height comes from the viewBox ratio: a fixed px height here letterboxes
+       the gauge and the needle looks off-centre inside its own face */
+    .meter svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+    /* no transform-box here: the needle rotates about (50,46) in the gauge's
+       own user space, and fill-box would resolve that origin against the
+       line's zero-width bbox, throwing the needle out of the dial face */
+    .meter .needle { stroke: #1b1408; stroke-width: 1.8; stroke-linecap: round; }
+    .meter .tick { stroke: #3a2e18; stroke-width: 1; }
+    .meter .tick.major { stroke-width: 1.7; }
+    .meter .arc { fill: none; stroke: #3a2e18; stroke-width: 1; opacity: .55; }
+    .meter .zone-ok { stroke: #1d7a4f; stroke-width: 3; opacity: .75; }
+    .meter .zone-bad { stroke: #a8331f; stroke-width: 3; opacity: .6; }
+    .meter .digits {
+        font-family: var(--canvas-font);
+        font-size: max(calc(13px * var(--txt)), calc(var(--u) * 1.9));
+        letter-spacing: .06em;
+        color: var(--meter-ink);
+        text-align: center;
+        padding: calc(var(--u) * .15) 0 calc(var(--u) * .45);
+    }
+
+    .meter .cap {
+        margin-top: calc(var(--u) * .55);
+        text-align: center;
+        /* the plate nameplate is nowrap by nature, but these three captions sit
+           inside a 15u bezel: "REALISED LAYER" ran some 30px past its box and
+           over the knobs beside it, so a meter caption wraps and shrinks to fit */
+        white-space: normal;
+        line-height: 1.16;
+        letter-spacing: .07em;
+        padding: calc(var(--u) * .24) calc(var(--u) * .3);
+        font-size: max(calc(10px * var(--txt)), calc(var(--u) * 1.24));
+    }
+
+    /* ---------- CENTRAL BRASS DIAL ---------- */
+    .dial {
+        left: 50%; top: 50%;
+        width: 46%;
+        aspect-ratio: 1 / 1;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background:
+            radial-gradient(circle at 38% 26%, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 42%),
+            conic-gradient(from 140deg, var(--brass-lo), var(--brass-hi) 14%, var(--brass) 34%, var(--brass-lo) 58%, var(--brass-hi) 78%, var(--brass-lo)),
+            radial-gradient(circle at 50% 50%, var(--brass) 62%, var(--brass-lo) 100%);
+        box-shadow:
+            inset 0 0 0 4px rgba(0, 0, 0, .28),
+            inset 0 0 26px rgba(0, 0, 0, .45),
+            0 14px 34px rgba(0, 0, 0, .7),
+            0 0 0 1px rgba(0, 0, 0, .5);
+    }
+
+    /* engraved inner ring of the dial */
+    .dial::before {
+        content: '';
+        position: absolute;
+        inset: 7%;
+        border-radius: 50%;
+        background:
+            repeating-conic-gradient(from 0deg, rgba(0, 0, 0, .3) 0deg .8deg, transparent .8deg 12deg),
+            radial-gradient(circle at 40% 30%, #f7e8bd, #e2c887 55%, #b8934a);
+        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .35), inset 0 8px 20px rgba(0, 0, 0, .22);
+    }
+
+    .dial .dial-face { position: relative; z-index: 2; width: 78%; text-align: center; }
+    .dial svg { width: 100%; height: auto; overflow: visible; display: block; }
+
+    .dial .readout {
+        position: absolute;
+        left: 50%; top: 46%;
+        transform: translate(-50%, -50%);
+        z-index: 3;
+        text-align: center;
+        pointer-events: none;
+    }
+
+    .dial .readout .idx {
+        font-family: var(--canvas-font);
+        font-size: max(calc(24px * var(--txt)), calc(var(--u) * 4));
+        font-weight: 700;
+        letter-spacing: .04em;
+        color: #211a0c;
+        text-shadow: 0 1px 0 rgba(255, 255, 255, .55);
+    }
+
+    .dial .readout .cap {
+        font-size: max(calc(11px * var(--txt)), calc(var(--u) * 1.35));
+        letter-spacing: .22em;
+        text-transform: uppercase;
+        color: #4a3a17;
+    }
+
+    .dial.met {
+        box-shadow:
+            inset 0 0 0 4px rgba(0, 0, 0, .28),
+            inset 0 0 26px rgba(0, 0, 0, .45),
+            0 14px 34px rgba(0, 0, 0, .7),
+            0 0 34px rgba(var(--accent-rgb), .85),
+            0 0 0 2px var(--accent);
+        animation: dialPulse 1.9s ease-in-out infinite;
+    }
+
+    @keyframes dialPulse {
+        0%, 100% { box-shadow: inset 0 0 0 4px rgba(0, 0, 0, .28), inset 0 0 26px rgba(0, 0, 0, .45), 0 14px 34px rgba(0, 0, 0, .7), 0 0 26px rgba(var(--accent-rgb), .6), 0 0 0 2px var(--accent); }
+        50%      { box-shadow: inset 0 0 0 4px rgba(0, 0, 0, .28), inset 0 0 26px rgba(0, 0, 0, .45), 0 14px 34px rgba(0, 0, 0, .7), 0 0 54px rgba(var(--accent-rgb), .95), 0 0 0 2px var(--accent); }
+    }
+
+    /* ---------- THE BIG RED BUTTON ---------- */
+    .big-btn {
+        left: 50%; bottom: 5%;
+        transform: translateX(-50%);
+        width: calc(var(--u) * 12); height: calc(var(--u) * 12);
+        border-radius: 50%;
+        cursor: pointer;
+        border: 0;
+        padding: 0;
+        color: #fff;
+        display: grid;
+        place-items: center;
+        background:
+            radial-gradient(circle at 36% 26%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 40%),
+            radial-gradient(circle at 50% 56%, var(--bakelite-hi) 0 18%, var(--bakelite) 48%, #590308 100%);
+        box-shadow:
+            inset 0 0 0 calc(var(--u) * .55) #2b0204,
+            inset 0 calc(var(--u) * -1) calc(var(--u) * 2) rgba(0, 0, 0, .6),
+            0 calc(var(--u) * 1.2) calc(var(--u) * 2.6) rgba(0, 0, 0, .7),
+            0 0 0 calc(var(--u) * 1) rgba(20, 20, 20, .55),
+            0 0 0 calc(var(--u) * 1.1) var(--brass-lo);
+        transition: transform .12s ease, box-shadow .2s ease, filter .2s ease;
+    }
+
+    .big-btn .mark { font-size: max(calc(26px * var(--txt)), calc(var(--u) * 3.4)); line-height: 1; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6)); }
+    .big-btn .lbl { font-size: max(calc(11px * var(--txt)), calc(var(--u) * 1.1)); letter-spacing: .18em; text-transform: uppercase; margin-top: 2px; }
+
+    .big-btn:hover { filter: brightness(1.12); }
+    .big-btn:active { transform: translateX(-50%) translateY(4px); box-shadow: inset 0 0 0 calc(var(--u) * .55) #2b0204, inset 0 calc(var(--u) * .7) calc(var(--u) * 1.6) rgba(0, 0, 0, .7), 0 calc(var(--u) * .5) calc(var(--u) * 1.2) rgba(0, 0, 0, .7), 0 0 0 calc(var(--u) * 1) rgba(20, 20, 20, .55), 0 0 0 calc(var(--u) * 1.1) var(--brass-lo); }
+    .big-btn:focus-visible { outline: none; box-shadow: inset 0 0 0 calc(var(--u) * .55) #2b0204, 0 0 0 calc(var(--u) * .35) var(--accent), 0 0 0 calc(var(--u) * 1.3) rgba(20, 20, 20, .55); }
+
+    /* ---------- THE BUTTON THAT EMERGES WHEN THE TARGET IS MET ---------- */
+    /* stacked rather than a wide banner: the knob flanks own the ring's lower
+       arc and the print button owns the plate centre below the dial, so the one
+       column that is always free is the centre line itself. Two short lines
+       keep it inside that corridor at every plate size; a single long line
+       would reach over onto the last knobs' engraving once the plate is small */
+    .emerge {
+        left: 50%; bottom: 25.5%;
+        transform: translate(-50%, 26px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: calc(var(--u) * .35);
+        padding: calc(var(--u) * 1.25) calc(var(--u) * 2.1);
+        border-radius: 34px;
+        border: 1px solid var(--accent);
+        cursor: pointer;
+        color: #04121a;
+        background: linear-gradient(180deg, #fff, var(--accent) 42%, rgba(var(--accent-rgb), .65));
+        box-shadow: 0 0 30px rgba(var(--accent-rgb), .8), 0 10px 26px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .8);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .5s ease, transform .5s cubic-bezier(.16, .9, .2, 1);
+        z-index: 5;
+    }
+
+    .emerge .lead {
+        display: inline-flex;
+        align-items: center;
+        gap: calc(var(--u) * .8);
+        font-size: max(calc(14px * var(--txt)), calc(var(--u) * 1.9));
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        font-weight: 700;
+        line-height: 1.12;
+        white-space: nowrap;
+    }
+
+    .emerge .sub {
+        font-size: max(calc(11px * var(--txt)), calc(var(--u) * 1.15));
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        line-height: 1.12;
+        opacity: .78;
+        white-space: nowrap;
+    }
+
+    .emerge.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+    .emerge:hover { transform: translate(-50%, -3px); }
+    .emerge::after {
+        content: '';
+        position: absolute;
+        inset: -8px;
+        border-radius: 40px;
+        border: 1px solid rgba(var(--accent-rgb), .5);
+        animation: emergeRing 2.2s ease-out infinite;
+        pointer-events: none;
+    }
+
+    @keyframes emergeRing {
+        0%   { opacity: .9; transform: scale(.94); }
+        100% { opacity: 0;  transform: scale(1.16); }
+    }
+
+    /* ---------- DRAWERS (weakness intake, plan) ---------- */
+    .scrim {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, .62);
+        backdrop-filter: blur(3px);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .28s ease;
+        z-index: 40;
+    }
+
+    .scrim.open { opacity: 1; pointer-events: auto; }
+
+    .drawer {
+        position: fixed;
+        top: 50%; left: 50%;
+        width: min(560px, 92vw);
+        max-height: 84vh;
+        overflow: auto;
+        transform: translate(-50%, -46%) scale(.97);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .3s ease, transform .3s cubic-bezier(.16, .9, .2, 1);
+        z-index: 41;
+        padding: 20px 22px 22px;
+        border-radius: 10px;
+        border: 1px solid rgba(var(--accent-rgb), .42);
+        background:
+            repeating-linear-gradient(115deg, rgba(255, 255, 255, .02) 0 2px, transparent 2px 5px),
+            linear-gradient(165deg, rgba(18, 26, 30, .97), rgba(6, 10, 13, .98));
+        box-shadow: 0 30px 80px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .1);
+    }
+
+    .drawer.open { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
+
+    .drawer h2 {
+        margin: 0 0 4px;
+        font-family: var(--canvas-font);
+        font-size: calc(16px * var(--txt));
+        letter-spacing: .2em;
+        text-transform: uppercase;
+        color: var(--accent);
+    }
+
+    .drawer .lead { margin: 0 0 16px; font-size: calc(13.5px * var(--txt)); line-height: 1.65; color: var(--ink-dim); }
+
+    .intake-row {
+        display: grid;
+        grid-template-columns: 1.05fr 1.6fr auto;
+        align-items: center;
+        gap: 12px;
+        padding: 7px 0;
+        border-bottom: 1px solid rgba(var(--accent-rgb), .12);
+    }
+
+    .intake-row .qname { font-size: calc(14px * var(--txt)); letter-spacing: .06em; }
+    .intake-row .qname small { display: block; font-size: calc(11px * var(--txt)); letter-spacing: .16em; color: var(--ink-dim); text-transform: uppercase; }
+
+    .intake-row input[type=range] { width: 100%; accent-color: var(--accent); }
+
+    .intake-row .pct {
+        width: calc(62px * var(--txt));
+        text-align: right;
+        font-family: var(--canvas-font);
+        font-size: calc(14px * var(--txt));
+        background: rgba(0, 0, 0, .5);
+        border: 1px solid rgba(var(--accent-rgb), .3);
+        border-radius: 3px;
+        padding: 4px 6px;
+        color: var(--ink);
+    }
+
+    .intake-row.weak .qname { color: var(--warn); }
+
+    .drawer-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+
+    .plan-line {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        font-size: calc(13.5px * var(--txt));
+        padding: 6px 8px;
+        border-left: 2px solid rgba(var(--accent-rgb), .45);
+        background: rgba(var(--accent-rgb), .06);
+        margin-bottom: 6px;
+        font-family: var(--canvas-font);
+        letter-spacing: .04em;
+    }
+
+    .plan-line .n { color: var(--accent); font-weight: 700; min-width: 2.2ch; }
+    .plan-line .delta { margin-left: auto; color: var(--ink-dim); white-space: nowrap; }
+    .plan-line.doing { border-left-color: var(--gold); background: rgba(232, 181, 69, .14); }
+    .plan-line.done { opacity: .45; }
+
+    /* ---------- TOAST ---------- */
+    .toast {
+        position: fixed;
+        left: 50%; bottom: 22px;
+        transform: translate(-50%, 20px);
+        padding: 11px 20px;
+        border-radius: 4px;
+        font-size: calc(13px * var(--txt));
+        letter-spacing: .16em;
+        text-transform: uppercase;
+        color: var(--ink);
+        background: rgba(6, 12, 16, .94);
+        border: 1px solid rgba(var(--accent-rgb), .5);
+        box-shadow: 0 0 26px rgba(var(--accent-rgb), .3), 0 12px 30px rgba(0, 0, 0, .7);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .25s ease, transform .25s ease;
+        z-index: 60;
+        max-width: 92vw;
+        text-align: center;
+    }
+
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    /* =============================================================
+       THE STEP LEDGER — the panel at the left of the wheel. Every step is
+       written there the moment its block drops, and it stays, so a cook
+       leaves a readable sequence behind instead of one caption that fades.
+       ============================================================= */
+    .step-log {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        display: flex;
+        align-items: center;
+        /* the two bands are measured in JS from the chrome this column has to
+           share -- the masthead above and the hint strip below -- so neither
+           can ever sit under the card */
+        padding-top: var(--log-top, 100px);
+        padding-bottom: var(--log-bottom, 118px);
+        padding-left: 24px;
+        pointer-events: none;
+        z-index: 6;
+    }
+
+    .hint-strip.tucked { display: none; }
+
+    /* no room between the edge and the plate: the drawer holds the plan, so the
+       card gets out of the way instead of crowding the knobs */
+    .step-log.squeezed { display: none; }
+
+    .log-card {
+        display: none;
+        flex-direction: column;
+        pointer-events: auto;
+        /* --log-w is measured against the plate on the cook view so the card
+           never lies under the knobs; elsewhere the column keeps its share */
+        width: var(--log-w, clamp(216px, 23vw, 322px));
+        max-height: 100%;
+        overflow: hidden;
+        border-radius: 6px;
+        border: 1px solid rgba(var(--accent-rgb), .34);
+        background: linear-gradient(180deg, rgba(8, 13, 17, .88), rgba(4, 7, 10, .94));
+        box-shadow: 0 16px 44px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 255, 255, .07);
+        backdrop-filter: blur(9px);
+    }
+
+    .step-log.show .log-card { display: flex; animation: logIn .38s cubic-bezier(.16, .9, .2, 1) both; }
+
+    /* the card is flush against the left edge, so it grows into place rather
+       than sliding in: a translateX entrance rests off-screen when an
+       animation is interrupted while the panel is hidden */
+    @keyframes logIn {
+        from { opacity: 0; transform: scale(.965); }
+        to { opacity: 1; transform: none; }
+    }
+
+    /* brass nameplate head, the same engraving the kiln plate uses */
+    .log-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        font-family: var(--canvas-font);
+        text-transform: uppercase;
+        letter-spacing: .16em;
+        color: var(--meter-ink);
+        background: linear-gradient(180deg, var(--brass-hi), var(--brass) 46%, var(--brass-lo));
+        border-bottom: 3px double rgba(0, 0, 0, .34);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45);
+    }
+
+    .log-head .t { font-size: max(calc(12.5px * var(--txt)), 11px); font-weight: 700; }
+
+    .log-head .n {
+        margin-left: auto;
+        min-width: 2.1em;
+        padding: 1px 6px;
+        border-radius: 999px;
+        text-align: center;
+        white-space: nowrap;
+        font-size: max(calc(12px * var(--txt)), 11px);
+        background: rgba(0, 0, 0, .32);
+        color: #fff8e2;
+    }
+
+    .log-head .log-clear {
+        font: inherit;
+        font-size: max(calc(11px * var(--txt)), 10px);
+        line-height: 1;
+        padding: 3px 5px;
+        border: 1px solid rgba(0, 0, 0, .38);
+        border-radius: 3px;
+        background: rgba(0, 0, 0, .16);
+        color: var(--meter-ink);
+        cursor: pointer;
+    }
+
+    .log-head .log-clear:hover { background: rgba(0, 0, 0, .34); color: #fff8e2; }
+
+    .log-list {
+        list-style: none;
+        margin: 0;
+        padding: 8px;
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    /* one row per recorded step, tagged with the colour of the block that
+       carried it; a step is dimmed until its drop actually lands */
+    .log-list li {
+        display: grid;
+        grid-template-columns: 1.9em 1fr auto;
+        align-items: baseline;
+        gap: 1px 8px;
+        padding: 6px 8px 7px;
+        border-left: 3px solid var(--sw, var(--accent));
+        border-radius: 3px;
+        background: rgba(255, 255, 255, .035);
+        color: var(--ink-dim);
+        opacity: .42;
+        transition: opacity .3s ease, box-shadow .3s ease, background .3s ease;
+    }
+
+    .log-list li.done { opacity: 1; }
+
+    .log-list li.now {
+        background: rgba(var(--accent-rgb), .12);
+        box-shadow: 0 0 0 1px rgba(var(--accent-rgb), .46), 0 0 22px rgba(var(--accent-rgb), .2);
+    }
+
+    .log-list .k {
+        grid-row: 1 / span 3;
+        font-size: max(calc(12px * var(--txt)), 11px);
+        color: var(--sw, var(--accent));
+    }
+
+    .log-list .who {
+        font-family: var(--canvas-font);
+        font-size: max(calc(14px * var(--txt)), 12.5px);
+        letter-spacing: .06em;
+        color: var(--ink);
+    }
+
+    /* a step taken for a different virtue than the one now on the plate is kept,
+       but marked -- so the panel always says which plan it belongs to */
+    .log-list .who .for {
+        font-style: normal;
+        margin-left: 6px;
+        padding: 0 4px;
+        border: 1px dashed rgba(var(--accent-rgb), .5);
+        border-radius: 3px;
+        font-family: var(--ui-font);
+        font-size: max(calc(10.5px * var(--txt)), 10px);
+        letter-spacing: .1em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+    }
+
+    .log-list li.foreign { opacity: .72; border-left-style: dashed; }
+    .log-list li.foreign.done { opacity: .84; }
+
+    /* a move still owed by the plan is dotted until the level holds */
+    .log-list li.planned { border-left-style: dotted; }
+    .log-list li.planned.done { border-left-style: solid; }
+
+    .log-list .min {
+        font-size: max(calc(12.5px * var(--txt)), 11.5px);
+        letter-spacing: .04em;
+        text-align: right;
+        white-space: nowrap;
+        color: var(--gold);
+    }
+
+    .log-list .min.met { color: #57e08a; }
+    .log-list .min.short { color: var(--warn); }
+
+    .log-list .mv {
+        grid-column: 2 / 4;
+        font-size: max(calc(12.5px * var(--txt)), 11.5px);
+    }
+
+    .log-list .ix {
+        grid-column: 2 / 4;
+        font-size: max(calc(11.5px * var(--txt)), 10.5px);
+        letter-spacing: .07em;
+        opacity: .82;
+    }
+
+    .log-foot {
+        padding: 7px 10px 8px;
+        border-top: 1px solid rgba(var(--accent-rgb), .2);
+        font-size: max(calc(11.5px * var(--txt)), 10.5px);
+        letter-spacing: .13em;
+        text-transform: uppercase;
+        color: var(--ink-dim);
+    }
+
+    /* ---------- PLAYBACK OVERLAY CONTROLS ---------- */
+    .play-bar {
+        position: absolute;
+        left: 50%; bottom: 24px;
+        transform: translateX(-50%);
+        display: none;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 14px;
+        border-radius: 6px;
+        background: rgba(0, 0, 0, .6);
+        border: 1px solid rgba(var(--accent-rgb), .3);
+        backdrop-filter: blur(8px);
+        z-index: 12;
+    }
+
+    .play-bar.show { display: flex; }
+
+    .play-bar .step-read {
+        font-family: var(--canvas-font);
+        font-size: max(calc(12px * var(--txt)), 11px);
+        letter-spacing: .12em;
+        color: var(--ink-dim);
+        min-width: 22ch;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .print.stamped { animation: none; }
+        .print .need.pop b { animation: none; }
+        .step-log.show .log-card { animation: none; }
+        .dial.met { animation: none; }
+        .emerge::after { animation: none; }
+    }
+
+    /* ---------- SMALL SCREENS ---------- */
+    @media (max-width: 900px) {
+        /* nothing here touches the panel internals: every instrument on the
+           plate is sized from --u, so the composition is the same at any size
+           and the stage simply scrolls when the window is under the floor */
+        .hint-strip { display: none; }
+        .step-log { padding-left: 10px; }
+        /* the measured room still caps it -- 9999px is just "no cap known" */
+        .log-card { width: min(48vw, 252px, var(--log-w, 9999px)); }
+        .log-list .ix { display: none; }
+        .masthead { padding: 10px 12px; }
+        .start-dock { bottom: 12px; }
+        .dock-body { gap: 8px; padding: 8px 10px; }
+        .dock-fold { width: 44px; }
+        .start-dock .btn { padding: 8px 12px; font-size: calc(12px * var(--txt)); letter-spacing: .12em; }
+        .brand h1 { letter-spacing: .12em; }
+    }
+
+    /* ---------- PLATE INTERNAL LAYOUT ---------- */
+    /* .plate > * is absolutely positioned, so every child of the plate
+       declares where it sits on the panel. The top band is a reserved strip:
+       nameplates along the rim, gauges beneath them, and the knob ring is
+       laid out so it can never climb up into either. */
+    .plate .meter-row { left: 50%; top: calc(var(--u) * 7.6); transform: translateX(-50%); width: 84%; }
+    .plate .knob-layer { inset: 0; }
+    .plate .plate-title { left: calc(var(--u) * 6.2); top: calc(var(--u) * 2.6); }
+    .plate .plate-target { right: calc(var(--u) * 6.2); top: calc(var(--u) * 2.6); }
+    .plate .plate-foot { left: 50%; bottom: calc(var(--u) * 2.2); transform: translateX(-50%); }
+
+    /* the knob slots are placed on concentric arcs by JS, in % of the plate */
+    .knob-slot { position: absolute; left: var(--x); top: var(--y); }
+
+    .cook-readout {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .cook-readout .rd {
+        font-family: var(--canvas-font);
+        font-size: calc(13.5px * var(--txt));
+        letter-spacing: .1em;
+        padding: 6px 10px;
+        border-radius: 3px;
+        border: 1px solid rgba(var(--accent-rgb), .34);
+        background: rgba(0, 0, 0, .55);
+        color: var(--ink-dim);
+    }
+
+    .cook-readout .rd b { color: var(--accent); font-weight: 600; }
+    .cook-readout .rd.met b { color: #57e08a; }
+    .cook-readout .rd.bad b { color: var(--warn); }
+</style>
+</head>
+<body data-theme="egyptian">
+<div class="app">
+
+    <!-- ================= START VIEW: the wheel fills the page ================= -->
+    <section class="view active" id="viewStart">
+        <div class="stage" id="startStage">
+            <canvas id="wheelCanvas"></canvas>
+            <canvas id="fxCanvas"></canvas>
+
+            <!-- hub = the wobbling membrane disc + whatever is printed on it -->
+            <div class="hub" id="hub">
+                <div class="membrane-wrap"><canvas id="membraneCanvas"></canvas></div>
+                <div class="print" id="print">
+                    <div class="tag">Printed on the membrane</div>
+                    <div class="name" id="printName">&#8853; Unity</div>
+                    <div class="need" id="printNeed"><b id="printNeedPct">&ge; 60%</b><span id="printNeedWho">minimum needed</span></div>
+                    <div class="formula" id="printFormula">prime target &middot; nothing recorded yet</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="masthead">
+            <div class="brand">
+                <h1>The Algebraic Virtue Wheel</h1>
+                <div class="sub">Kiln edition &middot; rings, membrane, arcs</div>
+            </div>
+            <div class="picker-row">
+                <label for="targetSelect">Target</label>
+                <select id="targetSelect"></select>
+                <span class="seg" id="themeSeg"></span>
+            </div>
+        </div>
+
+        <div class="hint-strip">
+            The wheel carries <b id="hintRings">5</b> graduated rings and a wobbling
+            membrane at its heart. Whatever you cook is <b>printed</b> there.
+        </div>
+
+        <div class="start-dock" id="startDock">
+            <button type="button" class="dock-fold up" id="dockFoldUp" aria-expanded="true" aria-controls="dockBody" title="Hide the control buttons"><span class="chev">&#9652;</span><span class="fx">controls</span></button>
+            <div class="dock-body" id="dockBody">
+                <button type="button" class="btn primary" id="goCook"><span class="glyph">&#9673;</span>Cook a Virtue</button>
+                <button type="button" class="btn" id="goIntake"><span class="glyph">&#9873;</span>What am I weak at?</button>
+                <button type="button" class="btn ghost" id="replayLast"><span class="glyph">&#9654;</span>Replay the cook</button>
+                <button type="button" class="btn ghost" id="wipePrint"><span class="glyph">&#10021;</span>Wipe membrane</button>
+                <a class="btn ghost" href="index.html"><span class="glyph">&#8617;</span>Open the Console</a>
+            </div>
+            <button type="button" class="dock-fold down" id="dockFoldDown" aria-expanded="true" aria-controls="dockBody" title="Hide the control buttons"><span class="chev">&#9662;</span></button>
+        </div>
+
+        <div class="play-bar" id="playBar">
+            <span class="step-read" id="stepRead"></span>
+            <button type="button" class="chip-btn" id="playStop">Stop</button>
+        </div>
+    </section>
+
+    <!-- ================= COOK VIEW: the control plate ================= -->
+    <section class="view" id="viewCook">
+        <!-- the wheel keeps turning, anchored so only its upper arc shows -->
+        <div class="cook-wheel-backdrop"><canvas id="cookWheelCanvas"></canvas></div>
+
+        <div class="cook-shell">
+            <div class="cook-topbar">
+                <div class="brand">
+                    <h1>Cook a Virtue</h1>
+                    <div class="sub">Raise every required level to its threshold &tau;</div>
+                </div>
+                <div class="picker-row">
+                    <label for="targetSelect2">Target</label>
+                    <select id="targetSelect2"></select>
+                    <button type="button" class="chip-btn" id="goIntake2">Weakness check</button>
+                    <button type="button" class="chip-btn" id="autoFillBtn" title="Raises every quality still under its threshold &#964; straight up to it, in one recorded step">Fill to target</button>
+                </div>
+                <div class="cook-readout">
+                    <span class="rd">Index <b id="rdIndex">0.00</b></span>
+                    <span class="rd">Required <b id="rdReq">0</b></span>
+                    <span class="rd">Turns <b id="rdTurns">0</b></span>
+                    <span class="rd" id="rdEmergingWrap">Emerging <b id="rdEmerging">Unity</b></span>
+                </div>
+                <button type="button" class="btn ghost" id="backToWheel"><span class="glyph">&#9664;</span>Wheel</button>
+            </div>
+
+            <div class="cook-stage">
+                <div class="plate" id="plate">
+                    <span class="screw tl"></span><span class="screw tr"></span>
+                    <span class="screw bl"></span><span class="screw br"></span>
+
+                    <div class="nameplate plate-title">Algebraic Virtue Kiln &middot; MK IV</div>
+                    <div class="nameplate plate-target">Target &#9678; <span id="plateTargetName">Unity</span></div>
+
+                    <div class="meter-row" id="meterRow"></div>
+
+                    <!-- one knob per required quality, placed by JS on layer arcs -->
+                    <div class="knob-layer" id="knobLayer"></div>
+
+                    <div class="dial" id="dial">
+                        <div class="dial-face">
+                            <svg viewBox="0 0 200 200" aria-hidden="true">
+                                <!-- engraved scale of the cook-index gauge -->
+                                <g id="dialTicks" stroke="#4a3a17" stroke-width="1.4" fill="none"></g>
+                                <path id="dialZoneBad" fill="none" stroke="#a8331f" stroke-width="3.4" opacity=".75"></path>
+                                <path id="dialZoneOk" fill="none" stroke="#1d7a4f" stroke-width="3.4" opacity=".8"></path>
+                                <!-- stylised wedjat, engraved above the gauge -->
+                                <g fill="none" stroke="#4a3a17" stroke-width="3" stroke-linecap="round" opacity=".62">
+                                    <path d="M44 54 Q100 26 156 54"/>
+                                    <path d="M50 60 Q100 38 150 60 Q100 82 50 60 Z"/>
+                                    <path d="M96 78 L90 100"/>
+                                    <path d="M112 80 Q126 96 112 108 Q104 114 106 104"/>
+                                </g>
+                                <circle cx="100" cy="60" r="8.5" fill="#4a3a17" opacity=".7"/>
+                                <circle cx="100" cy="170" r="6" fill="#2a2118" opacity=".85"/>
+                                <line id="dialNeedle" x1="100" y1="170" x2="100" y2="128"
+                                      stroke="#1b1408" stroke-width="3.2" stroke-linecap="round"
+                                      transform="rotate(-60 100 170)"/>
+                            </svg>
+                        </div>
+                        <div class="readout">
+                            <div class="idx" id="dialIndex">0.00</div>
+                            <div class="cap">Cook index</div>
+                        </div>
+                    </div>
+
+                    <!-- rises out of the plate once the target is met -->
+                    <button type="button" class="emerge" id="emergeBtn" title="Replay the recorded turns on the membrane">
+                        <span class="lead"><span aria-hidden="true">&#9654;</span> Emerge</span>
+                        <span class="sub">view the animation</span>
+                    </button>
+
+                    <button type="button" class="big-btn" id="commitBtn" title="Print the current result on the membrane">
+                        <span class="mark" aria-hidden="true">&#9678;</span>
+                        <span class="lbl">Print</span>
+                    </button>
+
+                    <div class="nameplate plate-foot" id="plateFoot">drag a knob up to raise its level</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- the step ledger: the plan while a plan is on the plate, and after that
+         the record of what dropped. It sits at the app level so the same panel
+         stands beside the wheel and beside the control plate. -->
+    <aside class="step-log" id="stepLog" aria-label="Cook steps">
+        <div class="log-card">
+            <div class="log-head">
+                <span class="t">Cook steps</span>
+                <span class="n" id="stepLogCount">0</span>
+                <button type="button" class="log-clear" id="stepLogClear" title="Hide the ledger">&#10002;</button>
+            </div>
+            <ol class="log-list" id="stepLogList"></ol>
+            <div class="log-foot" id="stepLogFoot">&ge; is the level each step must clear</div>
+        </div>
+    </aside>
+
+    <!-- ================= WEAKNESS INTAKE ================= -->
+    <div class="scrim" id="scrim"></div>
+
+    <div class="drawer" id="intakeDrawer" role="dialog" aria-modal="true" aria-labelledby="intakeTitle">
+        <h2 id="intakeTitle">What are you weak at?</h2>
+        <p class="lead">
+            The kiln needs your own honest estimate of the level you actually hold in
+            each quality this target requires. Give a percentage for every one of them;
+            the planner turns those estimates into the sequence of moves that reaches
+            <b id="intakeTarget">Unity</b>.
+        </p>
+        <div id="intakeRows"></div>
+        <div class="drawer-actions">
+            <button type="button" class="btn primary" id="intakeLock">Lock estimates &amp; plan</button>
+            <button type="button" class="btn ghost" id="intakeCancel">Cancel</button>
+        </div>
+    </div>
+
+    <!-- ================= MOVE PLAN / MIMIC ================= -->
+    <div class="drawer" id="planDrawer" role="dialog" aria-modal="true" aria-labelledby="planTitle">
+        <h2 id="planTitle">Moves to reach the target</h2>
+        <p class="lead" id="planLead">
+            Ordered by dependency depth: a prime has to hold before the synthesis above
+            it can rise. Press <b>Mimic the moves</b> and the plate turns each knob in
+            this order while the membrane records every step.
+        </p>
+        <div id="planList"></div>
+        <div class="drawer-actions">
+            <button type="button" class="btn primary" id="mimicBtn"><span class="glyph">&#9654;</span> Mimic the moves</button>
+            <button type="button" class="btn ghost" id="planClose">Back</button>
+        </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+    /* ================================================================
+       ALGEBRA BLUEPRINT  (same blueprint the console page uses)
+       ================================================================ */
+    const ALGEBRA = {
+        'Love':        { components: [], color: '#ff2a2a', desc: 'Core Independent Axiom [Binding Force]', layer: 0 },
+        'Trust':       { components: [], color: '#0084ff', desc: 'Core Independent Axiom [Stability/Reliance]', layer: 0 },
+        'Strength':    { components: [], color: '#ffcc00', desc: 'Core Independent Axiom [Vital Fortitude]', layer: 0 },
+        'Humility':    { components: [], color: '#6600ff', desc: 'Core Independent Axiom [Ego Dissolution]', layer: 0 },
+        'Compassion':  { components: ['Love', 'Humility'], color: '#b313f2', desc: 'Unconditional care without transaction boundary.', layer: 1 },
+        'Loyalty':     { components: ['Love', 'Trust', 'Strength'], color: '#7a42f4', desc: 'Devotional bonding anchored over timelines.', layer: 1 },
+        'Honesty':     { components: ['Trust', 'Humility'], color: '#00bfa5', desc: 'Luminous alignment with reality, without pride.', layer: 1 },
+        'Patience':    { components: ['Trust', 'Strength'], color: '#4caf50', desc: 'Steady integration through duration.', layer: 1 },
+        'Gratitude':   { components: ['Love', 'Humility'], color: '#ff007f', desc: 'Recognition of non-self factors.', layer: 1 },
+        'Courage':     { components: ['Strength', 'Trust', 'Honesty'], color: '#ff9100', desc: 'Fear transformed into structured action.', layer: 2 },
+        'Peace':       { components: ['Trust', 'Humility', 'Patience'], color: '#00e5ff', desc: 'Static structural stability in the framework.', layer: 2 },
+        'Joy':         { components: ['Love', 'Gratitude', 'Peace'], color: '#ff4081', desc: 'The unified peak emotional signature.', layer: 2 },
+        'Hope':        { components: ['Trust', 'Strength', 'Patience'], color: '#ffab00', desc: 'Forward resonance through uncertainty.', layer: 2 },
+        'Equity':      { components: ['Justice', 'Compassion'], color: '#2ecc71', desc: 'Balanced distribution across the system.', layer: 3 },
+        'Justice':     { components: ['Honesty', 'Strength', 'Equity'], color: '#e74c3c', desc: 'The dynamic equilibrium of systemic fairness.', layer: 3 },
+        'Morality':    { components: ['Compassion', 'Honesty', 'Humility'], color: '#9b59b6', desc: 'The ethical compass of collective decision.', layer: 3 },
+        'Order':       { components: ['Strength', 'Trust', 'Justice'], color: '#3498db', desc: 'The framework enabling system coherence.', layer: 3 },
+        'Forgiveness': { components: ['Love', 'Compassion', 'Humility'], color: '#e67e22', desc: 'Dissolution of debt through compassion.', layer: 4 },
+        'Generosity':  { components: ['Love', 'Gratitude', 'Strength'], color: '#f39c12', desc: 'Overflow beyond conservation.', layer: 4 },
+        'Wisdom':      { components: ['Peace', 'Honesty', 'Morality'], color: '#1abc9c', desc: 'Integration of knowledge through virtue.', layer: 4 },
+        'Creativity':  { components: ['Joy', 'Courage', 'Beauty'], color: '#e91e63', desc: 'Generation of novel configurations.', layer: 4 },
+        'Beauty':      { components: ['Love', 'Peace', 'Joy'], color: '#ff6f00', desc: 'Resonant harmony of structural integrity.', layer: 4 },
+        'Unity':       { components: ['Love', 'Peace', 'Wisdom', 'Forgiveness'], color: '#ffffff', desc: 'The ultimate synthesis of all virtues.', layer: 4 }
+    };
+
+    const ANTAG = {
+        'Love': 'Fear', 'Trust': 'Suspicion', 'Strength': 'Weakness', 'Humility': 'Arrogance',
+        'Compassion': 'Cruelty', 'Loyalty': 'Betrayal', 'Honesty': 'Deceit', 'Patience': 'Impulsivity',
+        'Gratitude': 'Entitlement', 'Courage': 'Cowardice', 'Peace': 'Turmoil', 'Joy': 'Sorrow',
+        'Hope': 'Despair', 'Equity': 'Inequity', 'Justice': 'Injustice', 'Morality': 'Corruption',
+        'Order': 'Chaos', 'Forgiveness': 'Resentment', 'Generosity': 'Greed', 'Wisdom': 'Folly',
+        'Creativity': 'Stagnation', 'Beauty': 'Ugliness', 'Unity': 'Fragmentation'
+    };
+
+    const THEMES = {
+        scifi:    { accent: '#29e6ff', rgb: '41, 230, 255', font: "'Courier New', monospace" },
+        egyptian: { accent: '#e8b545', rgb: '232, 181, 69', font: "'Palatino Linotype', 'Book Antiqua', Georgia, serif" },
+        vintage:  { accent: '#ffb43d', rgb: '255, 180, 61', font: "Georgia, 'Times New Roman', serif" }
+    };
+
+    const LAYER_LABEL = ['Core Primes', 'Derivatives', 'Peak States', 'Systems', 'Meta Peaks'];
+    const NAMES = Object.keys(ALGEBRA);
+    const BANDS = 5;
+
+    /* ================================================================
+       COOK ALGEBRA
+       A quality is saturated when level >= tau, where tau rises with
+       layer depth: the deeper the synthesis, the steadier its roots.
+       The cook index is the geometric mean of every required ratio, so
+       one starved ingredient pulls the whole dish down.
+       ================================================================ */
+    const TAU_BASE = 0.60;
+    const TAU_STEP = 0.05;
+
+    function tau(name) { return TAU_BASE + TAU_STEP * (ALGEBRA[name] ? ALGEBRA[name].layer : 0); }
+    function level(name) { const v = state.levels[name]; return Number.isFinite(v) ? v : 0.5; }
+    function ratio(name) { return Math.min(1, Math.max(0, level(name) / tau(name))); }
+
+    function resolveDeps(name, visited) {
+        if (visited.has(name)) return [];
+        visited.add(name);
+        const node = ALGEBRA[name];
+        if (!node) return [];
+        let out = [];
+        for (const d of node.components) { out.push(d); out = out.concat(resolveDeps(d, visited)); }
+        return out;
+    }
+
+    // every quality the target depends on, plus the target itself, shallow first
+    function requiredOf(target) {
+        const deps = resolveDeps(target, new Set());
+        const seen = new Set([target]);
+        const uniq = [];
+        for (const d of deps) if (!seen.has(d)) { seen.add(d); uniq.push(d); }
+        uniq.push(target);
+        return uniq.sort((a, b) => ALGEBRA[a].layer - ALGEBRA[b].layer || NAMES.indexOf(a) - NAMES.indexOf(b));
+    }
+
+    function cookIndex(req) {
+        if (!req.length) return 1;
+        let prod = 1;
+        for (const q of req) prod *= Math.max(1e-6, ratio(q));
+        return Math.pow(prod, 1 / req.length);
+    }
+
+    function isMet(req) { return cookIndex(req) >= 0.999; }
+
+    // the highest required quality whose own level and every component's level
+    // are saturated -- i.e. how far up the chain the current dish actually cooks
+    function realisedOf(req) {
+        const ok = new Set(req.filter(q => ratio(q) >= 0.999));
+        let best = null;
+        for (const q of ok) {
+            const node = ALGEBRA[q];
+            if (!node.components.every(c => ok.has(c))) continue;
+            if (!best || node.layer > ALGEBRA[best].layer) best = q;
+        }
+        return best;
+    }
+
+    function predictResult(req) {
+        const target = state.target;
+        const ci = cookIndex(req);
+        if (ci >= 0.999) {
+            return { name: target, base: target, negative: false, pure: true, layer: ALGEBRA[target].layer,
+                     formula: '\u03a0(level/\u03c4)\u00b9\u2044\u207f = ' + ci.toFixed(3) + ' \u2192 ' + target + ' (pure)' };
+        }
+        let worst = req[0], wr = Infinity;
+        for (const q of req) { const r = ratio(q); if (r < wr) { wr = r; worst = q; } }
+        const realised = realisedOf(req);
+        if (wr < 0.55) {
+            return { name: ANTAG[worst] || 'Fragmentation', base: worst, negative: true, pure: false,
+                     layer: ALGEBRA[worst].layer,
+                     formula: target + ' \u2295 index ' + ci.toFixed(3) + ' \u00b7 starved ' + worst + ' ' +
+                              Math.round(level(worst) * 100) + '% < \u03c4 ' + Math.round(tau(worst) * 100) + '% \u2192 ' + ANTAG[worst] };
+        }
+        const shown = realised || worst;
+        return { name: shown, base: shown, negative: false, pure: false, layer: ALGEBRA[shown].layer,
+                 formula: target + ' \u2295 index ' + ci.toFixed(3) + ' \u00b7 weakest ' + worst + ' ' +
+                          Math.round(level(worst) * 100) + '% \u2192 ' + shown };
+    }
+
+    /* ================================================================
+       STATE + STORAGE
+       ================================================================ */
+    const KEYS = {
+        levels: 'avw2-levels',
+        print: 'avw2-print',
+        turns: 'avw2-turns',
+        target: 'avw2-target',
+        /* the settings the two pages share live under index.html's own keys, so
+           a theme, a text size or a speed chosen in one page is already chosen
+           in the other when you cross over */
+        theme: 'avw-theme',
+        textScale: 'avw-text-scale',
+        speed: 'avw-speed',
+        legacyTheme: 'avw2-theme'
+    };
+
+    /* the shared keys were first written by index.html as plain strings, so they
+       are read raw rather than JSON-decoded; a quoted value left by an older
+       version of this page is unwrapped rather than rejected */
+    function readShared(key, fallback) {
+        try {
+            const raw = localStorage.getItem(key);
+            return raw === null ? fallback : raw.replace(/^"|"$/g, '');
+        } catch (err) { return fallback; }
+    }
+
+    function storeShared(key, value) {
+        try { localStorage.setItem(key, String(value)); } catch (err) { /* storage may be blocked */ }
+    }
+
+    /* the shared playback speed: one number that governs how fast the wheel
+       turns, how fast its bands gear against each other and how long a replay
+       step takes, so both pages run to the same clock */
+    const spin = { rate: 1 };
+
+    function applySharedSettings() {
+        // Compact (36) and Standard (48) both leave the plate at its own floor,
+        // which is already set to be readable; Large (56) and above push every
+        // engraved word up from there.
+        const scale = parseFloat(readShared(KEYS.textScale, '48'));
+        const txt = Number.isFinite(scale) ? Math.max(1, scale / 48) : 1;
+        document.documentElement.style.setProperty('--txt', txt.toFixed(3));
+
+        const sp = parseFloat(readShared(KEYS.speed, '1'));
+        spin.rate = (sp === 0.5 || sp === 1 || sp === 2) ? sp : 1;
+    }
+
+    const state = {
+        view: 'start',
+        target: 'Unity',
+        levels: {},
+        turns: [],
+        print: null,
+        theme: 'egyptian',
+        playing: false,
+        mimicking: false
+    };
+
+    function store(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch (err) { /* file:// storage may be blocked */ }
+    }
+
+    function read(key, fallback) {
+        try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : fallback;
+        } catch (err) { return fallback; }
+    }
+
+    function loadState() {
+        const lv = read(KEYS.levels, null);
+        state.levels = (lv && typeof lv === 'object') ? lv : {};
+        for (const n of NAMES) if (!Number.isFinite(state.levels[n])) state.levels[n] = 0.5;
+
+        const tg = read(KEYS.target, 'Unity');
+        state.target = ALGEBRA[tg] ? tg : 'Unity';
+
+        // the console's key wins, so crossing over never changes what the
+        // console looks like; if only this page has ever been used, carry the
+        // old avw2-theme choice across instead of resetting to a default
+        let th = readShared(KEYS.theme, null);
+        if (!THEMES[th]) th = readShared(KEYS.legacyTheme, null);
+        state.theme = THEMES[th] ? th : 'egyptian';
+
+        const tr = read(KEYS.turns, []);
+        state.turns = Array.isArray(tr) ? tr.slice(0, 60) : [];
+
+        const pr = read(KEYS.print, null);
+        state.print = (pr && typeof pr.name === 'string') ? pr : null;
+    }
+
+    function saveLevels() { store(KEYS.levels, state.levels); }
+    function saveTurns() { store(KEYS.turns, state.turns.slice(0, 60)); }
+    function savePrint() { store(KEYS.print, state.print); }
+
+    /* ================================================================
+       CANVAS PLUMBING
+       ================================================================ */
+    function prepCanvas(cv) {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = cv.clientWidth, h = cv.clientHeight;
+        if (!w || !h) return null;
+        const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+        if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+        const ctx = cv.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        return { ctx: ctx, w: w, h: h };
+    }
+
+    function hexToRgb(hex) {
+        const c = String(hex).replace('#', '');
+        const n = parseInt(c.length === 3 ? c.split('').map(x => x + x).join('') : c, 16);
+        return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    }
+
+    function rgba(hex, a) {
+        const c = hexToRgb(hex);
+        return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')';
+    }
+
+    function palette() { return THEMES[state.theme] || THEMES.scifi; }
+
+    function hash(text) {
+        let h = 0;
+        for (let i = 0; i < text.length; i++) h = (h * 33 + text.charCodeAt(i)) >>> 0;
+        return h;
+    }
+
+    /* ================================================================
+       THE WHEEL RENDERER
+       Five graduated bands (layer 0 innermost .. layer 4 at the rim),
+       each carrying its qualities as arc segments, its own graduation
+       ticks, its own teeth and its own rotation rate.
+       ================================================================ */
+    const wheel = { base: 0, rate: 0.05, hover: -1 };
+    const BAND_SPEED = [0.055, -0.04, 0.03, -0.022, 0.016];
+
+    function bandRadius(i, R) {
+        const inner = R * 0.285, outer = R * 0.985;
+        const step = (outer - inner) / BANDS;
+        return { r0: inner + step * i + 2, r1: inner + step * (i + 1) - 2, mid: inner + step * (i + 0.5) };
+    }
+
+    function namesInLayer(i) { return NAMES.filter(n => ALGEBRA[n].layer === i); }
+
+    // angular slot of one quality inside its layer band
+    function slotOf(name) {
+        const layer = ALGEBRA[name].layer;
+        const list = namesInLayer(layer);
+        const idx = list.indexOf(name);
+        const span = Math.PI * 2 / list.length;
+        const start = -Math.PI / 2;
+        return { start: start + idx * span, span: span, index: idx, count: list.length };
+    }
+
+    function drawArcLabel(ctx, text, cx, cy, r, angle, opts) {
+        // angle: the bearing of the label; text runs tangentially and is
+        // flipped on the far side so it is never read upside down.
+        const o = opts || {};
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+        ctx.translate(r, 0);
+        const flip = Math.cos(angle) < 0;
+        if (flip) { ctx.rotate(Math.PI); }
+        ctx.textAlign = o.align || 'center';
+        ctx.textBaseline = o.baseline || 'middle';
+        ctx.font = o.font || '10px sans-serif';
+        ctx.fillStyle = o.fill || 'rgba(255,255,255,.7)';
+        if (o.glow) { ctx.shadowColor = o.glow; ctx.shadowBlur = 10; }
+        ctx.fillText(text, 0, 0);
+        ctx.restore();
+    }
+
+    function drawWheel(cv, detail) {
+        const g = prepCanvas(cv);
+        if (!g) return null;
+        const ctx = g.ctx, cx = g.w / 2, cy = g.h / 2;
+        const R = Math.min(g.w, g.h) * 0.5 * (detail === 'full' ? 0.965 : 0.99);
+        const pal = palette();
+        const req = requiredOf(state.target);
+        const reqSet = new Set(req);
+        const full = detail === 'full';
+        const t = performance.now() / 1000;
+        // the bands gear at the shared playback speed; the membrane keeps its
+        // own clock, because its wobble is a material property, not a setting
+        const spinT = t * spin.rate;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        // ---- outer rim: double circle + engraved title ----
+        ctx.strokeStyle = rgba(pal.accent, 0.5);
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = rgba(pal.accent, 0.18);
+        ctx.beginPath(); ctx.arc(0, 0, R * 0.995, 0, Math.PI * 2); ctx.stroke();
+
+        ctx.save();
+        ctx.rotate(wheel.base * 0.4);
+        for (let i = 0; i < 120; i++) {
+            const a = i / 120 * Math.PI * 2;
+            const long = i % 10 === 0;
+            ctx.strokeStyle = rgba(pal.accent, long ? 0.5 : 0.16);
+            ctx.lineWidth = long ? 1.2 : 0.7;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * R * 0.985, Math.sin(a) * R * 0.985);
+            ctx.lineTo(Math.cos(a) * R * (long ? 0.955 : 0.972), Math.sin(a) * R * (long ? 0.955 : 0.972));
+            ctx.stroke();
+        }
+        ctx.restore();
+
+        // ---- radial spokes, faint, tying the bands together ----
+        ctx.strokeStyle = rgba(pal.accent, 0.07);
+        ctx.lineWidth = 0.8;
+        for (let i = 0; i < 36; i++) {
+            const a = i / 36 * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * R * 0.29, Math.sin(a) * R * 0.29);
+            ctx.lineTo(Math.cos(a) * R * 0.97, Math.sin(a) * R * 0.97);
+            ctx.stroke();
+        }
+
+        // ---- the five graduated bands ----
+        for (let i = 0; i < BANDS; i++) {
+            const geo = bandRadius(i, R);
+            const bandRot = wheel.base + spinT * BAND_SPEED[i];
+            const list = namesInLayer(i);
+            const bandW = geo.r1 - geo.r0;
+
+            // band plate
+            ctx.beginPath();
+            ctx.arc(0, 0, geo.r1, 0, Math.PI * 2);
+            ctx.arc(0, 0, geo.r0, 0, Math.PI * 2, true);
+            ctx.fillStyle = rgba(pal.accent, 0.028 + i * 0.004);
+            ctx.fill('evenodd');
+
+            ctx.strokeStyle = rgba(pal.accent, 0.22);
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(0, 0, geo.r0, 0, Math.PI * 2); ctx.stroke();
+
+            // teeth on the band's inner edge, turning with the band
+            ctx.save();
+            ctx.rotate(bandRot);
+            const teeth = 36 + i * 18;
+            ctx.strokeStyle = rgba(pal.accent, 0.3);
+            ctx.lineWidth = i === 0 ? 1.6 : 1.1;
+            for (let k = 0; k < teeth; k++) {
+                const a = k / teeth * Math.PI * 2;
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a) * geo.r0, Math.sin(a) * geo.r0);
+                ctx.lineTo(Math.cos(a) * (geo.r0 + bandW * 0.1), Math.sin(a) * (geo.r0 + bandW * 0.1));
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // graduation: the 0..100 % scale of this ring, its own scaling
+            ctx.save();
+            ctx.rotate(bandRot * 0.25);
+            for (let k = 0; k < 50; k++) {
+                const a = k / 50 * Math.PI * 2;
+                const major = k % 5 === 0;
+                ctx.strokeStyle = rgba(pal.accent, major ? 0.42 : 0.14);
+                ctx.lineWidth = major ? 1.1 : 0.7;
+                const rA = geo.r1 - bandW * 0.02;
+                const rB = geo.r1 - bandW * (major ? 0.2 : 0.1);
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a) * rA, Math.sin(a) * rA);
+                ctx.lineTo(Math.cos(a) * rB, Math.sin(a) * rB);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            if (full && i === BANDS - 1) {
+                for (let k = 0; k < 10; k++) {
+                    const a = k / 10 * Math.PI * 2;
+                    drawArcLabel(ctx, String(k * 10) + '%', 0, 0, geo.r1 - bandW * 0.3, a + bandRot * 0.25, {
+                        font: '9px ' + pal.font,
+                        fill: rgba(pal.accent, 0.5),
+                        align: 'center'
+                    });
+                }
+            }
+
+            // quality segments: level arc + engraved name
+            for (const name of list) {
+                const slot = slotOf(name);
+                const lv = level(name);
+                const inReq = reqSet.has(name);
+                const col = ALGEBRA[name].color;
+                const pad = slot.span * 0.12;
+                const a0 = slot.start + pad + bandRot;
+                const a1 = slot.start + slot.span - pad + bandRot;
+
+                // segment bed
+                ctx.beginPath();
+                ctx.arc(0, 0, geo.mid + bandW * 0.26, a0, a1);
+                ctx.arc(0, 0, geo.mid - bandW * 0.26, a1, a0, true);
+                ctx.closePath();
+                ctx.fillStyle = inReq ? rgba(col, 0.1) : rgba(col, 0.035);
+                ctx.fill();
+                ctx.strokeStyle = inReq ? rgba(pal.accent, 0.4) : rgba(pal.accent, 0.12);
+                ctx.lineWidth = inReq ? 1.1 : 0.7;
+                ctx.stroke();
+
+                // the level itself, filled from the start of the slot
+                const fillA = a0 + (a1 - a0) * lv;
+                ctx.beginPath();
+                ctx.arc(0, 0, geo.mid + bandW * 0.2, a0, fillA);
+                ctx.arc(0, 0, geo.mid - bandW * 0.2, fillA, a0, true);
+                ctx.closePath();
+                ctx.fillStyle = rgba(col, inReq ? 0.8 : 0.34);
+                if (inReq) { ctx.shadowColor = rgba(col, 0.9); ctx.shadowBlur = 12; }
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                // threshold mark: where tau sits for this quality
+                if (inReq) {
+                    const tauA = a0 + (a1 - a0) * Math.min(1, tau(name));
+                    ctx.strokeStyle = rgba('#ffffff', 0.85);
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.moveTo(Math.cos(tauA) * (geo.mid - bandW * 0.26), Math.sin(tauA) * (geo.mid - bandW * 0.26));
+                    ctx.lineTo(Math.cos(tauA) * (geo.mid + bandW * 0.26), Math.sin(tauA) * (geo.mid + bandW * 0.26));
+                    ctx.stroke();
+                }
+
+                if (full) {
+                    const midA = (a0 + a1) / 2;
+                    /* an involved quality is not only brighter, it is a size bigger:
+                       five rings turn at once and the eye has to pick the plan's
+                       ingredients out of the bystanders. The name runs tangentially,
+                       so its ceiling is the arc it sits on, not the band width. */
+                    const arcFit = Math.max(9, (a1 - a0) * geo.mid - 12) / (0.66 * name.length);
+                    const fp = Math.max(7, Math.min(bandW * (inReq ? 0.26 : 0.155), arcFit));
+                    drawArcLabel(ctx, name.toUpperCase(), 0, 0, geo.mid, midA, {
+                        font: (inReq ? '700 ' : '') + fp.toFixed(1) + 'px ' + pal.font,
+                        fill: inReq ? rgba(pal.accent, 0.95) : rgba(pal.accent, 0.3),
+                        glow: inReq ? rgba(col, 0.8) : null
+                    });
+                }
+            }
+        }
+
+        // ---- hub well: the dark seat the membrane lies in ----
+        const hubR = R * 0.275;
+        const grd = ctx.createRadialGradient(0, 0, hubR * 0.2, 0, 0, hubR * 1.25);
+        grd.addColorStop(0, 'rgba(0,0,0,.86)');
+        grd.addColorStop(0.72, 'rgba(0,0,0,.6)');
+        grd.addColorStop(1, rgba(pal.accent, 0.16));
+        ctx.beginPath(); ctx.arc(0, 0, hubR * 1.25, 0, Math.PI * 2);
+        ctx.fillStyle = grd; ctx.fill();
+
+        ctx.strokeStyle = rgba(pal.accent, 0.65);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, hubR, 0, Math.PI * 2); ctx.stroke();
+
+        ctx.restore();
+        return { cx: cx, cy: cy, R: R, hubR: hubR };
+    }
+
+    /* ================================================================
+       THE MEMBRANE
+       A circular drum skin: its displacement is the sum of a few drum
+       modes z(r,a) = A * cos(n*PI*r) * cos(m*a + w*t) * (1-r^2).
+       Where neighbouring modes cancel, |z| ~ 0 -- those are the nodal
+       lines, drawn as bright Chladni figures on the skin.
+       ================================================================ */
+    const MODES = [
+        { m: 0, n: 1, w: 1.30, ph: 0.0 },
+        { m: 1, n: 1, w: 1.72, ph: 1.1 },
+        { m: 2, n: 1, w: 2.05, ph: 2.3 },
+        { m: 3, n: 1, w: 2.44, ph: 0.7 },
+        { m: 0, n: 2, w: 2.90, ph: 1.9 },
+        { m: 2, n: 2, w: 3.35, ph: 2.8 },
+        { m: 4, n: 1, w: 2.75, ph: 4.1 }
+    ];
+
+    const MEM_IDLE = 0.07;
+    const mem = { energy: MODES.map(() => MEM_IDLE), ripples: [] };
+    let wheelGeo = null;
+
+    function memZ(rn, a, t) {
+        let z = 0;
+        for (let k = 0; k < MODES.length; k++) {
+            const A = mem.energy[k];
+            if (A < 0.004) continue;
+            const M = MODES[k];
+            z += A * Math.cos(M.n * Math.PI * rn) * Math.cos(M.m * a + M.w * t + M.ph) * (1 - rn * rn);
+        }
+        return z;
+    }
+
+    // a cooked step makes the skin wobble in the mode belonging to that quality
+    function injectMem(name, amount) {
+        const k = hash(name) % MODES.length;
+        mem.energy[k] = Math.min(1.15, mem.energy[k] + (amount || 0.55));
+        mem.ripples.push({
+            born: performance.now(),
+            color: (ALGEBRA[name] && ALGEBRA[name].color) || palette().accent
+        });
+        if (mem.ripples.length > 12) mem.ripples.shift();
+    }
+
+    function decayMem(dt) {
+        for (let k = 0; k < MODES.length; k++) {
+            const e = mem.energy[k];
+            mem.energy[k] = e < MEM_IDLE ? MEM_IDLE : MEM_IDLE + (e - MEM_IDLE) * Math.exp(-dt * 1.05);
+        }
+    }
+
+    function drawMembrane(cv) {
+        const g = prepCanvas(cv);
+        if (!g) return;
+        const ctx = g.ctx;
+        const cx = g.w / 2, cy = g.h / 2;
+        const R = Math.min(g.w, g.h) * 0.5 * 0.94;
+        const pal = palette();
+        const t = performance.now() / 1000;
+        const SQUASH = 0.95;
+        const lift = R * 0.14;
+
+        // the skin itself: a taut dark head, lit from above
+        const seat = ctx.createRadialGradient(cx - R * 0.18, cy - R * 0.26, R * 0.04, cx, cy, R);
+        seat.addColorStop(0, rgba(pal.accent, 0.13));
+        seat.addColorStop(0.42, 'rgba(4,7,10,.95)');
+        seat.addColorStop(1, 'rgba(0,0,0,.97)');
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, R, R * SQUASH, 0, 0, Math.PI * 2);
+        ctx.fillStyle = seat;
+        ctx.fill();
+
+        // contour rings displaced vertically by the mode sum: many, thin,
+        // so the skin reads as one woven surface rather than as stripes
+        const rings = 34, steps = 96;
+        for (let i = 1; i <= rings; i++) {
+            const rn = i / rings;
+            const r = R * rn;
+            ctx.beginPath();
+            for (let j = 0; j <= steps; j++) {
+                const a = j / steps * Math.PI * 2;
+                const z = memZ(rn, a, t);
+                const x = cx + Math.cos(a) * r;
+                const y = cy + Math.sin(a) * r * SQUASH - z * lift;
+                if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.closePath();
+            const amp = Math.abs(memZ(rn, 0, t)) + Math.abs(memZ(rn, Math.PI / 2, t));
+            ctx.strokeStyle = rgba(pal.accent, 0.05 + 0.26 * Math.min(1, amp) * (1 - rn * 0.5));
+            ctx.lineWidth = rn > 0.93 ? 1.3 : 0.6;
+            ctx.stroke();
+        }
+
+        // nodal dust: grains settle only on the lines where the skin is still,
+        // which is what draws the Chladni figure instead of speckling it
+        let dust = 0;
+        const dr = 22, da = 88;
+        ctx.fillStyle = rgba('#ffffff', 0.5);
+        ctx.shadowColor = rgba(pal.accent, 0.75);
+        ctx.shadowBlur = 4;
+        for (let i = 2; i <= dr; i++) {
+            const rn = i / dr;
+            const r = R * rn;
+            for (let j = 0; j < da; j++) {
+                const a = j / da * Math.PI * 2;
+                if (Math.abs(memZ(rn, a, t)) > 0.011) continue;
+                ctx.fillRect(cx + Math.cos(a) * r - 0.5, cy + Math.sin(a) * r * SQUASH - 0.5, 1.2, 1.2);
+                dust++;
+            }
+        }
+        ctx.shadowBlur = 0;
+        if (!dust) {
+            // perfectly still skin still shows its rim, so the hub is never dead
+            ctx.strokeStyle = rgba(pal.accent, 0.3);
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, R * 0.6, R * 0.6 * SQUASH, 0, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        // ripples thrown onto the skin by the recorder
+        const now = performance.now();
+        for (let i = mem.ripples.length - 1; i >= 0; i--) {
+            const rp = mem.ripples[i];
+            const age = (now - rp.born) / 1500;
+            if (age >= 1) { mem.ripples.splice(i, 1); continue; }
+            const rr = R * (0.08 + age * 0.95);
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, rr, rr * SQUASH, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = rgba(rp.color, (1 - age) * 0.75);
+            ctx.lineWidth = 1 + (1 - age) * 3.5;
+            ctx.shadowColor = rgba(rp.color, 0.9);
+            ctx.shadowBlur = 16 * (1 - age);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+
+        // taut rim
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, R, R * SQUASH, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = rgba(pal.accent, 0.7);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+
+    /* ================================================================
+       LIFTED BLOCKS  --  a recorded step lifts its own fill colour block
+       out of the ring band, slides it across the wheel -- picking up the
+       colours of the other ingredients as it goes -- and drops it onto the
+       centre membrane, where it sinks in and prints.
+       ================================================================ */
+    const fx = { blocks: [], waves: [] };
+
+    const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    /* the beats of one step. The cue is the reading beat: the block sits on
+       its band long enough to see which virtue is next to add, and the rest
+       holds the result before the next cue. Long cooks are tightened a bit
+       so the whole replay still lands in a reasonable time. */
+    function makeBeats(n) {
+        // the shared playback speed sets the tempo; the cue beat is what keeps
+        // "what is next to add" on screen, so it is the last thing to compress
+        const rate = spin.rate || 1;
+        if (REDUCED) return { cue: 900 / rate, lift: 0, slide: 260 / rate, drop: 0, rest: 760 / rate };
+        const per = Math.max(1500, Math.min(2800, 12000 / Math.max(1, n))) / rate;
+        return {
+            cue: Math.round(per * 0.34),
+            lift: Math.round(per * 0.09),
+            slide: Math.round(per * 0.33),
+            drop: Math.round(per * 0.10),
+            rest: Math.round(per * 0.14)
+        };
+    }
+
+    function spawnBlock(name, colors, note, beats, onLand) {
+        if (!wheelGeo) return;
+        const layer = ALGEBRA[name] ? ALGEBRA[name].layer : 0;
+        const slot = slotOf(name);
+        fx.blocks.push({
+            label: name,
+            note: note || '',
+            layer: layer,
+            bearing: slot.start + slot.span / 2,
+            color: (ALGEBRA[name] && ALGEBRA[name].color) || palette().accent,
+            colors: (colors && colors.length > 1) ? colors : null,
+            beats: beats || makeBeats(1),
+            tilt: (slot.index % 2 ? -1 : 1),
+            born: performance.now(),
+            onLand: onLand || null,
+            landed: false,
+            ax: null, ay: null
+        });
+    }
+
+    // a colour taken from the ingredient palette at flight progress u
+    function mixRgba(list, u, alpha) {
+        const n = list.length;
+        const f = Math.max(0, Math.min(1, u)) * (n - 1);
+        const i = Math.min(n - 1, Math.floor(f));
+        const k = f - i;
+        const c0 = hexToRgb(list[i]), c1 = hexToRgb(list[Math.min(n - 1, i + 1)]);
+        return 'rgba(' + Math.round(c0.r + (c1.r - c0.r) * k) + ',' +
+                        Math.round(c0.g + (c1.g - c0.g) * k) + ',' +
+                        Math.round(c0.b + (c1.b - c0.b) * k) + ',' + alpha + ')';
+    }
+
+    function blockFill(b, u, alpha) {
+        return b.colors ? mixRgba(b.colors, u, alpha) : rgba(b.color, alpha);
+    }
+
+    function chipPath(ctx, w, h) {
+        const r = Math.min(h * 0.34, 8), x = -w / 2, y = -h / 2;
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+
+    // the printed virtue is the biggest word on the wheel, so an ingredient
+    // label carried in flight never comes within 2.4x of its size
+    function hubLabelCap() {
+        const px = wheelGeo ? wheelGeo.hubR * 2 : 160;
+        return Math.max(8, Math.min(15, px * 0.062));
+    }
+
+    function drawFx(cv) {
+        const g = prepCanvas(cv);
+        if (!g) return;
+        const ctx = g.ctx;
+        const now = performance.now();
+        // the block rides the band it lifts from, so it has to be handed the
+        // same geared time drawWheel uses or it would sit beside its own arc
+        const spinT = (now / 1000) * spin.rate;
+        if (!wheelGeo) return;
+        const tx = wheelGeo.cx, ty = wheelGeo.cy;
+
+        for (let i = fx.blocks.length - 1; i >= 0; i--) {
+            const b = fx.blocks[i];
+            const B = b.beats;
+            const t = now - b.born;
+            const tLift = B.cue + B.lift;
+            const tSlide = tLift + B.slide;
+            const tDrop = tSlide + B.drop;
+            if (t > tDrop + B.rest) { fx.blocks.splice(i, 1); continue; }
+
+            const geo = bandRadius(b.layer, wheelGeo.R);
+            const bandW = geo.r1 - geo.r0;
+            const w = Math.max(54, bandW * 1.8), h = Math.max(21, bandW * 0.46);
+
+            // while it is still on the band it must ride the band's rotation,
+            // then it freezes at the moment it leaves
+            let ax = b.ax, ay = b.ay;
+            if (ax === null) {
+                const rot = wheel.base + spinT * BAND_SPEED[b.layer];
+                const a = b.bearing + rot;
+                ax = tx + Math.cos(a) * geo.mid;
+                ay = ty + Math.sin(a) * geo.mid;
+                if (t >= tLift) { b.ax = ax; b.ay = ay; }
+            }
+
+            // the slide: a shallow bow from the band to the middle of the skin
+            function slideAt(e) {
+                const dx = tx - b.ax, dy = ty - b.ay;
+                const len = Math.sqrt(dx * dx + dy * dy) || 1;
+                const cxp = (b.ax + tx) / 2 - dy / len * len * 0.17;
+                const cyp = (b.ay + ty) / 2 + dx / len * len * 0.17;
+                const q = 1 - e;
+                return { x: q * q * b.ax + 2 * q * e * cxp + e * e * tx,
+                         y: q * q * b.ay + 2 * q * e * cyp + e * e * ty };
+            }
+
+            let p = { x: ax, y: ay }, sx = 1, sy = 1, rot2 = 0, alpha = 1, prog = 0, labelA = 1;
+
+            if (t < B.cue) {
+                const u = t / B.cue;                       // reading beat
+                alpha = Math.min(1, 0.2 + u * 1.1);
+                sx = sy = 0.8 + 0.2 * Math.min(1, u * 1.5);
+                labelA = Math.min(1, u * 1.8);
+            } else if (t < tLift) {
+                const u = (t - B.cue) / Math.max(1, B.lift);   // lifted clear
+                const off = bandW * (0.1 + 0.6 * u);
+                const a0 = Math.atan2(ay - ty, ax - tx);
+                p = { x: ax + Math.cos(a0) * off, y: ay + Math.sin(a0) * off };
+                sx = sy = 1 + 0.16 * u;
+            } else if (t < tSlide) {
+                const u = (t - tLift) / Math.max(1, B.slide);
+                const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+                p = slideAt(e);
+                sx = sy = 1.16 - 0.12 * e;
+                rot2 = (1 - e) * 0.3 * b.tilt;
+                prog = e;
+            } else {
+                const u = Math.min(1, (t - tSlide) / Math.max(1, B.drop + 200));
+                p = { x: tx, y: ty };                    // dropped on the skin
+                sx = 1 - 0.44 * u;
+                sy = (1 - 0.58 * u) * (u < 0.3 ? 1.18 : 1);
+                // the chip sinks into the skin instead of evaporating over it:
+                // it stays opaque and its label stays readable while it settles,
+                // and it only lets go once the print has taken the reading over
+                alpha = u < 0.68 ? 1 - u * 0.2 : Math.max(0, 1 - (u - 0.68) / 0.32);
+                prog = 1;
+                labelA = u < 0.6 ? 1 : Math.max(0, 1 - (u - 0.6) / 0.4);
+                if (!b.landed) {
+                    b.landed = true;
+                    fx.waves.push({ born: now, color: b.color });
+                    if (b.onLand) b.onLand(b.label);
+                }
+            }
+
+            function paint(px, py, psx, psy, pa, pp, glow, withLabel) {
+                ctx.save();
+                ctx.translate(px, py);
+                ctx.rotate(rot2);
+                ctx.scale(psx, psy);
+                ctx.globalAlpha = pa;
+                if (glow) { ctx.shadowColor = blockFill(b, pp, 0.9); ctx.shadowBlur = glow; }
+                chipPath(ctx, w, h);
+                ctx.fillStyle = blockFill(b, pp, 0.94);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                const bev = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+                bev.addColorStop(0, 'rgba(255,255,255,.42)');
+                bev.addColorStop(0.42, 'rgba(255,255,255,0)');
+                bev.addColorStop(1, 'rgba(0,0,0,.34)');
+                chipPath(ctx, w, h);
+                ctx.fillStyle = bev;
+                ctx.fill();
+                ctx.lineWidth = 1.2;
+                ctx.strokeStyle = rgba(palette().accent, 0.7);
+                chipPath(ctx, w, h);
+                ctx.stroke();
+                if (withLabel && labelA > 0.02) {
+                    const pal = palette();
+                    ctx.globalAlpha = pa * labelA;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    // ingredient labels stay smaller than the printed virtue
+                    const fp = Math.max(7, Math.min(h * 0.4, (w - 12) / (0.63 * b.label.length), hubLabelCap()));
+                    const up = b.label.toUpperCase();
+                    ctx.font = '600 ' + fp.toFixed(1) + 'px ' + pal.font;
+                    ctx.fillStyle = 'rgba(6,12,16,.94)';
+                    ctx.fillText(up, 0, b.note ? -h * 0.16 : 0);
+                    if (b.note) {
+                        ctx.font = Math.max(6, fp * 0.8).toFixed(1) + 'px ' + pal.font;
+                        ctx.fillStyle = 'rgba(6,12,16,.72)';
+                        ctx.fillText(b.note, 0, h * 0.22);
+                    }
+                }
+                ctx.restore();
+            }
+
+            // a short smear of past positions sells the slide, no drawn lines:
+            // the block itself is the only thing that travels
+            if (t >= tLift && t < tSlide && !REDUCED) {
+                const u = (t - tLift) / Math.max(1, B.slide);
+                for (let k = 5; k >= 1; k--) {
+                    const gu = u - k * 0.028;
+                    if (gu <= 0) continue;
+                    const ge = gu < 0.5 ? 4 * gu * gu * gu : 1 - Math.pow(-2 * gu + 2, 3) / 2;
+                    const gp = slideAt(ge);
+                    paint(gp.x, gp.y, sx, sy, alpha * 0.13 / k, ge, 0, false);
+                }
+            }
+            paint(p.x, p.y, sx, sy, alpha, prog, t < tSlide ? 16 : 26, true);
+        }
+
+        // landing shockwaves across the whole wheel
+        for (let i = fx.waves.length - 1; i >= 0; i--) {
+            const wv = fx.waves[i];
+            const u = (now - wv.born) / 1100;
+            if (u >= 1) { fx.waves.splice(i, 1); continue; }
+            ctx.beginPath();
+            ctx.arc(wheelGeo.cx, wheelGeo.cy, wheelGeo.hubR + u * wheelGeo.R * 0.85, 0, Math.PI * 2);
+            ctx.strokeStyle = rgba(wv.color, (1 - u) * 0.55);
+            ctx.lineWidth = (1 - u) * 4 + 0.5;
+            ctx.stroke();
+        }
+    }
+
+    /* ================================================================
+       PRINTING ON THE MEMBRANE
+       ================================================================ */
+    function setPrint(result, stamp) {
+        if (!result) return;
+        state.print = {
+            name: result.name,
+            negative: !!result.negative,
+            target: state.target,
+            formula: result.formula || '',
+            // the reading that has to outlive the flying block: the minimum
+            // percentage the step just dropped must clear, and for which quality
+            need: Number.isFinite(result.need) ? Math.round(result.need) : null,
+            needWho: result.needWho || '',
+            needMet: !!result.needMet,
+            at: Date.now()
+        };
+        savePrint();
+        paintPrint(stamp);
+    }
+
+    function paintPrint(stamp) {
+        const nameEl = document.getElementById('printName');
+        const formulaEl = document.getElementById('printFormula');
+        const box = document.getElementById('print');
+        const needEl = document.getElementById('printNeed');
+        const pctEl = document.getElementById('printNeedPct');
+        const whoEl = document.getElementById('printNeedWho');
+        if (!nameEl || !formulaEl || !box) return;
+        const p = state.print;
+        if (!p) {
+            nameEl.textContent = '\u00b7\u00b7\u00b7';
+            nameEl.style.fontSize = '';
+            nameEl.classList.remove('negative');
+            formulaEl.textContent = 'membrane wiped';
+            if (needEl) needEl.classList.remove('show');
+            return;
+        }
+        nameEl.textContent = (p.negative ? '\u2296 ' : '\u2295 ') + p.name;
+        nameEl.classList.toggle('negative', !!p.negative);
+        // the cooked virtue is set as large as the skin allows, but a long
+        // name steps down rather than spilling past the hub. The declared
+        // variables are read off the hub so an earlier fit cannot ratchet.
+        const hubEl = document.getElementById('hub');
+        const declared = parseFloat(hubEl && hubEl.style.getPropertyValue('--print-name')) || 0;
+        const hubPx = parseFloat(hubEl && hubEl.style.getPropertyValue('--hub')) || 0;
+        if (declared && hubPx) {
+            const chars = Math.max(4, nameEl.textContent.length);
+            const fit = hubPx * 0.84 / (chars * 0.66);
+            nameEl.style.fontSize = Math.max(10, Math.min(declared, fit)).toFixed(1) + 'px';
+        }
+        // the minimum needed is printed big, but always a step below the cooked
+        // virtue so the name on the skin stays the headline of the two
+        if (needEl && pctEl && whoEl) {
+            if (Number.isFinite(p.need)) {
+                pctEl.textContent = '\u2265 ' + p.need + '%';
+                pctEl.classList.toggle('met', !!p.needMet);
+                whoEl.textContent = 'needed for ' + (p.needWho || p.name);
+                const namePx = parseFloat(nameEl.style.fontSize) || declared || 40;
+                if (hubPx) {
+                    // big, but never bigger than the cooked virtue it belongs to
+                    needEl.style.setProperty('--print-need',
+                        Math.max(11, Math.min(hubPx * 0.108, namePx * 0.86)).toFixed(1) + 'px');
+                }
+                needEl.classList.add('show');
+                if (stamp) {
+                    needEl.classList.remove('pop');
+                    void needEl.offsetWidth;
+                    needEl.classList.add('pop');
+                }
+            } else {
+                needEl.classList.remove('show', 'pop');
+            }
+        }
+        formulaEl.textContent = p.formula || ('cooked from ' + p.target);
+        if (stamp) {
+            box.classList.remove('stamped');
+            void box.offsetWidth;   // restart the stamp animation
+            box.classList.add('stamped');
+        }
+    }
+
+    /* ================================================================
+       THE RECORDER
+       Every committed knob move is a turn: what rose, from what to what,
+       the cook index it produced and the quality that came out.
+       ================================================================ */
+    function recordTurn(name, from, to) {
+        const req = requiredOf(state.target);
+        const res = predictResult(req);
+        state.turns.push({
+            q: name,
+            from: +from.toFixed(3),
+            to: +to.toFixed(3),
+            target: state.target,
+            index: +cookIndex(req).toFixed(4),
+            result: res.name,
+            negative: !!res.negative,
+            pure: !!res.pure,
+            at: Date.now()
+        });
+        if (state.turns.length > 60) state.turns.shift();
+        saveTurns();
+        // the recorder is the ledger: a step is kept the moment it is taken, and
+        // the panel follows it -- unless the plan sheet is up, which just strikes
+        // the move off
+        refreshLedger(true);
+    }
+
+    /* ================================================================
+       THE LEDGER  --  the panel at the left of the wheel. Every recorded step
+       is written there the moment its block drops, and it stays: a cook reads
+       as an ordered list of moves with the minimum each one must clear, rather
+       than as a caption that disappears when the animation ends.
+       ================================================================ */
+    /* The panel has to hold a whole plan. The recorder itself keeps 60 turns,
+       so a shorter ledger would quietly drop the oldest steps and pin the count
+       at its ceiling -- the panel then always read the same number no matter how
+       long the cook was. */
+    const LEDGER_MAX = 60;
+    // skip: steps folded off the head of a too-long record; total: the real length
+    // planned: the panel is showing the planner's moves; dismissed: the user put it away
+    const ledger = { rows: [], done: 0, skip: 0, total: 0, planned: false, dismissed: false };
+
+    // the percentage a quality has to reach to count as saturated for its layer
+    function needOf(name) { return Math.round(tau(name) * 100); }
+
+    // the badge is the plan's length, and while steps are still landing it reads
+    // as progress so the number moves with the cook instead of sitting still
+    function updateLedgerCount() {
+        const n = document.getElementById('stepLogCount');
+        if (!n) return;
+        n.textContent = ledger.done < ledger.total
+            ? ledger.done + ' / ' + ledger.total
+            : String(ledger.total);
+        n.title = ledger.planned
+            ? ledger.done + ' of ' + ledger.total + ' planned moves taken'
+            : ledger.total + (ledger.total === 1 ? ' step' : ' steps') + ' recorded';
+    }
+
+    function renderLedger(list, allDone, follow) {
+        const box = document.getElementById('stepLog');
+        const ol = document.getElementById('stepLogList');
+        if (!box || !ol) return;
+        const src = list || [];
+        const rows = src.slice(-LEDGER_MAX);
+        ledger.rows = [];
+        ledger.done = 0;
+        ledger.total = src.length;
+        ledger.skip = src.length - rows.length;
+        ol.innerHTML = '';
+        if (!rows.length) {
+            box.classList.remove('show');
+            ledger.planned = false;
+            updateLedgerCount();
+            sizeStepLogBands();
+            return;
+        }
+        rows.forEach(function (t, i) {
+            const q = ALGEBRA[t.q] ? t.q : (t.target || state.target);
+            const min = needOf(q);
+            const got = Math.round((Number(t.to) || 0) * 100);
+            const from = Math.round((Number(t.from) || 0) * 100);
+            const planned = !!t.planned;
+            // a planned move has not been taken yet, so it reads as pending until
+            // paintPlanStatus finds the level actually holding
+            const met = planned ? false : got >= min - 0.5;
+            const forElse = !planned && t.target && t.target !== state.target ? t.target : '';
+            const li = document.createElement('li');
+            // the row carries the colour of the block that brought it
+            li.style.setProperty('--sw', (ALGEBRA[q] && ALGEBRA[q].color) || palette().accent);
+            li.classList.toggle('foreign', !!forElse);
+            li.classList.toggle('planned', planned);
+            li.dataset.q = q;
+            li.dataset.min = String(min);
+            // numbered by its true place in the plan, not by its place on screen
+            li.innerHTML = '<span class="k">' + (ledger.skip + i + 1) + '</span>' +
+                '<span class="who">' + q +
+                (forElse ? '<i class="for">for ' + forElse + '</i>' : '') + '</span>' +
+                '<span class="min ' + (met ? 'met' : 'short') + '">' + (met ? '\u2713 ' : '\u2265 ') + 'min ' + min + '%</span>' +
+                (planned
+                    ? '<span class="mv">' + from + '% \u2192 ' + got + '% planned</span>' +
+                      '<span class="ix">move ' + (ledger.skip + i + 1) + ' of ' + src.length +
+                      ' \u00b7 L' + (ALGEBRA[q] ? ALGEBRA[q].layer : 0) + '</span>'
+                    : '<span class="mv">' + from + '% \u2192 ' + got + '% of the ' + min + '% needed</span>' +
+                      '<span class="ix">index ' + (Number(t.index) || 0).toFixed(3) + ' \u2192 ' + (t.result || '\u2014') + '</span>');
+            ol.appendChild(li);
+            ledger.rows.push(li);
+        });
+        ledger.planned = rows.some(function (t) { return !!t.planned; });
+        const title = box.querySelector('.log-head .t');
+        if (title) title.textContent = ledger.planned ? 'Planned steps' : 'Cook steps';
+        const foot = document.getElementById('stepLogFoot');
+        if (foot) {
+            foot.textContent = ledger.skip
+                ? '\u2265 is the level each step must clear \u00b7 ' + ledger.skip + ' earlier step' +
+                  (ledger.skip === 1 ? '' : 's') + ' folded away'
+                : '\u2265 is the level each step must clear';
+        }
+        updateLedgerCount();
+        box.classList.add('show');
+        // the card only has a width once it is on screen, so the bands that keep
+        // it clear of the hint strip are measured now rather than at boot
+        sizeStepLogBands();
+        // `follow` only comes from a step that has just been taken: a panel
+        // painted from the record at boot or after a target change stays reading
+        // from step 1, so the whole plan is visible from its head
+        if (allDone) markLedger(src.length, !!follow);
+    }
+
+    // rows light up in step with the drops, so the panel shows what has landed.
+    // `count` is how many steps of the whole plan have landed, so it is shifted
+    // by the steps folded off the head before it is matched to a row.
+    function markLedger(count, follow) {
+        ledger.done = Math.max(ledger.done, Math.min(count, ledger.total));
+        const lit = ledger.done - ledger.skip;
+        ledger.rows.forEach(function (li, i) {
+            li.classList.toggle('done', i < lit);
+            li.classList.toggle('now', i === lit - 1);
+        });
+        const last = ledger.rows[lit - 1];
+        if (follow !== false && last && last.scrollIntoView) last.scrollIntoView({ block: 'nearest' });
+        updateLedgerCount();
+    }
+
+    function clearTurns() { state.turns = []; saveTurns(); refreshLedger(false); }
+
+    /* While the planner has moves on the table, the panel is the plan sheet: the
+       steps listed are the ones the plan still wants, and each is struck off as
+       the plate reaches it. With no plan it goes back to being the record. */
+    function refreshLedger(follow) {
+        if (currentPlan && currentPlan.length) {
+            if (ledger.planned) paintPlanStatus();
+            else if (!ledger.dismissed) showPlanLedger();
+            return;
+        }
+        renderLedger(state.turns, true, follow);
+    }
+
+    function showPlanLedger() {
+        const moves = currentPlan || [];
+        if (!moves.length) { renderLedger(state.turns, true); return; }
+        ledger.dismissed = false;
+        renderLedger(moves.map(function (mv) {
+            return { q: mv.q, from: mv.from, to: mv.to, target: state.target, planned: true };
+        }), false);
+        paintPlanStatus();
+    }
+
+    // a planned move counts as taken once the level it aims at actually holds,
+    // so dragging the knob by hand strikes it off just like mimicking the plan
+    function paintPlanStatus() {
+        if (!ledger.planned) return;
+        let met = 0;
+        let waitRow = -1;
+        ledger.rows.forEach(function (li, i) {
+            const mv = currentPlan[ledger.skip + i];
+            if (!mv) return;
+            const min = Number(li.dataset.min) || needOf(mv.q);
+            const holds = level(mv.q) >= tau(mv.q) - 0.002;
+            li.classList.toggle('done', holds);
+            if (holds) met++; else if (waitRow < 0) waitRow = i;
+            const tag = li.querySelector('.min');
+            if (tag) {
+                tag.classList.toggle('met', holds);
+                tag.classList.toggle('short', !holds);
+                tag.textContent = (holds ? '\u2713 ' : '\u2265 ') + 'min ' + min + '%';
+            }
+            const mvEl = li.querySelector('.mv');
+            if (mvEl) {
+                mvEl.textContent = Math.round(mv.from * 100) + '% \u2192 ' + Math.round(mv.to * 100) +
+                    '% ' + (holds ? 'reached' : 'planned');
+            }
+        });
+        ledger.done = met;
+        ledger.rows.forEach(function (li, i) { li.classList.toggle('now', i === waitRow); });
+        updateLedgerCount();
+        const foot = document.getElementById('stepLogFoot');
+        if (foot) {
+            const next = waitRow >= 0 ? currentPlan[ledger.skip + waitRow] : null;
+            foot.textContent = next
+                ? 'waiting on ' + next.q + ' \u00b7 raise it to ' + Math.round(tau(next.q) * 100) + '%'
+                : 'plan complete \u00b7 every move holds';
+        }
+    }
+
+    /* ================================================================
+       PLAYBACK  --  the recorded turns become rings on the membrane and
+       arcs that print their result in the middle of the wheel.
+       ================================================================ */
+    const player = { running: false, raf: 0, token: 0 };
+
+    function stopPlayback() {
+        player.running = false;
+        player.token++;
+        if (player.raf) cancelAnimationFrame(player.raf);
+        player.raf = 0;
+        state.playing = false;
+        document.getElementById('playBar').classList.remove('show');
+        // a replay that ends -- or is cut short -- must not leave the panel
+        // half-lit: the record stands in full, so every step of it is marked.
+        // A plan sheet is left to paintPlanStatus, which knows what actually holds.
+        if (ledger.total && !ledger.planned) markLedger(ledger.total);
+    }
+
+    function playTurns(list, opts) {
+        const o = opts || {};
+        if (!list || !list.length) {
+            showToast('Nothing recorded yet \u2014 cook something first.');
+            return;
+        }
+        if (o.goStart !== false) showView('start');
+        stopPlayback();
+
+        state.playing = true;
+        player.running = true;
+        const token = ++player.token;
+        const beats = makeBeats(list.length);
+        // the cycle is the minimum spacing: a block must finish being read,
+        // flown and dropped before the next one is announced, so that "what is
+        // next to add" is never talking over the previous one. A caller may ask
+        // for a longer pause, never a shorter one.
+        const cycle = beats.cue + beats.lift + beats.slide + beats.drop + beats.rest + 140;
+        const stepDur = Math.max(cycle, o.stepDur || 0);
+        const bar = document.getElementById('playBar');
+        const read = document.getElementById('stepRead');
+        bar.classList.add('show');
+        // the ledger is laid out up front, dimmed, and each row lights up as its
+        // block lands -- so the sequence survives the animation
+        renderLedger(list, false);
+
+        // the ingredients of this cook: every block starts in its own colour
+        // and slides through these on the way to the membrane
+        const ing = requiredOf(list[0].target || state.target);
+
+        let i = 0;
+        let nextAt = performance.now() + Math.max(240, beats.cue * 0.45);
+
+        function frame() {
+            if (!player.running || token !== player.token) return;
+            const now = performance.now();
+
+            while (i < list.length && now >= nextAt) {
+                const captured = list[i];
+                const row = i;
+                const name = ALGEBRA[captured.q] ? captured.q : state.target;
+                const note = Math.round(captured.from * 100) + '% \u2192 ' + Math.round(captured.to * 100) + '%';
+                const seen = [], cols = [];
+                for (const q of [name].concat(ing)) {
+                    const c = ALGEBRA[q] && ALGEBRA[q].color;
+                    if (c && seen.indexOf(c) < 0) { seen.push(c); cols.push(c); }
+                }
+                // announce what is coming and hold the cue beat for it
+                read.textContent = 'next \u00b7 ' + name + ' ' + note + ' \u00b7 ' + (i + 1) + ' of ' + list.length;
+                spawnBlock(name, cols, note, beats, function () {
+                    // one drop, three records: the skin takes the colour, the
+                    // minimum percentage needed prints big on it, and the step is
+                    // filed in the panel at the left of the wheel
+                    const min = needOf(name);
+                    const got = Math.round(captured.to * 100);
+                    injectMem(name, 0.5 + Math.min(0.5, Math.abs(captured.to - captured.from) * 2));
+                    setPrint({
+                        name: captured.result,
+                        negative: captured.negative,
+                        need: min,
+                        needWho: name,
+                        needMet: got >= min - 0.5,
+                        formula: captured.q + ' ' + Math.round(captured.from * 100) + '% \u2192 ' +
+                                 got + '% \u00b7 index ' + captured.index.toFixed(3) +
+                                 ' \u2192 ' + captured.result
+                    }, true);
+                    injectMem(captured.result || name, 0.35);
+                    markLedger(row + 1);
+                    read.textContent = 'dropped ' + name + ' \u00b7 needs \u2265 ' + min + '% \u00b7 index ' +
+                        captured.index.toFixed(3) + ' \u2192 ' + (captured.result || '');
+                });
+                i++;
+                nextAt += stepDur;
+            }
+
+            if (i >= list.length && !fx.blocks.length && !fx.waves.length) {
+                const last = list[list.length - 1];
+                markLedger(list.length);
+                read.textContent = 'printed ' + (last.result || state.target) + ' from ' + list.length + ' turns';
+                setTimeout(function () {
+                    if (token === player.token) stopPlayback();
+                }, 1400);
+                player.running = false;
+                state.playing = false;
+                return;
+            }
+            player.raf = requestAnimationFrame(frame);
+        }
+        player.raf = requestAnimationFrame(frame);
+    }
+    /* the control group on the start view folds away from either edge: the tab on
+       its top edge and the one on its bottom edge both hide and bring back the
+       whole set, so the wheel can be looked at without five buttons in front */
+    function setDockFold(folded) {
+        const dock = document.getElementById('startDock');
+        if (!dock) return;
+        const on = !!folded;
+        dock.classList.toggle('folded', on);
+        const body = document.getElementById('dockBody');
+        if (body) body.setAttribute('aria-hidden', on ? 'true' : 'false');
+        dock.querySelectorAll('.dock-fold').forEach(function (tab) {
+            const up = tab.classList.contains('up');
+            const chev = tab.querySelector('.chev');
+            // open: the arrows point away from the group, to fold it away.
+            // folded: they point back at it, to bring it back.
+            if (chev) chev.textContent = on ? (up ? '\u25BE' : '\u25B4') : (up ? '\u25B4' : '\u25BE');
+            tab.title = on ? 'Show the control buttons' : 'Hide the control buttons';
+            tab.setAttribute('aria-expanded', on ? 'false' : 'true');
+        });
+        layout();     // the step panel re-measures the band the dock used to claim
+    }
+
+    /* ================================================================
+       VIEW SWITCHING + LAYOUT
+       ================================================================ */
+    function showView(id) {
+        state.view = id;
+        document.getElementById('viewStart').classList.toggle('active', id === 'start');
+        document.getElementById('viewCook').classList.toggle('active', id === 'cook');
+        if (id === 'cook') { buildPlate(); syncCookUI(); }
+        layout();
+    }
+
+    // the hub (and therefore the membrane) is a fixed share of the wheel
+    function layout() {
+        const cv = document.getElementById('wheelCanvas');
+        const hub = document.getElementById('hub');
+        if (!cv || !hub) return;
+        const R = Math.min(cv.clientWidth, cv.clientHeight) * 0.5 * 0.965;
+        const hubPx = R * 0.275 * 2;
+        hub.style.setProperty('--hub', hubPx.toFixed(1) + 'px');
+        // the print lives on the skin, so it is sized from the skin -- a
+        // viewport-sized label swamps the hub as soon as the window shrinks.
+        // The cooked virtue is the biggest word here: paintPrint trims it to
+        // the letter count, so this is the ceiling rather than a fixed size.
+        hub.style.setProperty('--print-name', Math.max(11, Math.min(40, hubPx * 0.155)).toFixed(1) + 'px');
+        hub.style.setProperty('--print-formula', Math.max(6, Math.min(13, hubPx * 0.055)).toFixed(1) + 'px');
+        hub.style.setProperty('--print-tag', Math.max(5, Math.min(10, hubPx * 0.038)).toFixed(1) + 'px');
+        // ceiling for the big minimum-needed figure; paintPrint trims it to the
+        // cooked name so the two never trade places
+        hub.style.setProperty('--print-need', Math.max(15, Math.min(30, hubPx * 0.108)).toFixed(1) + 'px');
+        sizeStepLogBands();
+    }
+
+    /* The ledger shares the left of the wheel with the masthead above and the
+       hint prose and dock below. Instead of guessing their heights -- which is
+       how the "The wheel carries 5 graduated rings..." strip ended up under the
+       panel -- the two bands are measured from the live boxes, and on a window
+       too short for both the prose steps aside for the record. */
+    function sizeStepLogBands() {
+        const log = document.getElementById('stepLog');
+        if (!log) return;
+        const mast = document.querySelector('.masthead');
+        const hint = document.querySelector('.hint-strip');
+        const dock = document.querySelector('.start-dock');
+        const card = log.querySelector('.log-card');
+        const topbar = document.querySelector('.cook-topbar');
+        const plate = document.getElementById('plate');
+        const vw = document.documentElement.clientWidth || window.innerWidth || 1280;
+        const field = log.clientHeight || document.documentElement.clientHeight || 800;
+        if (hint) hint.classList.remove('tucked');
+
+        // the deck's top bar stands where the masthead stands beside the wheel, so
+        // the band takes whichever of the two is actually on screen
+        const headH = Math.max(mast ? mast.getBoundingClientRect().height : 0,
+            topbar ? topbar.getBoundingClientRect().height : 0) || 64;
+        const top = Math.max(56, headH + 16);
+
+        // on the plate view the card has to live in the margin left of the plate:
+        // it narrows to fit, and gives up rather than crowd the knobs
+        const pr = plate ? plate.getBoundingClientRect() : null;
+        let tight = false;
+        if (pr && pr.width) {
+            const room = pr.left - 38;
+            log.style.setProperty('--log-w', Math.max(190, Math.min(322, room)).toFixed(0) + 'px');
+            tight = room < 190;
+        } else {
+            log.style.setProperty('--log-w', '');
+        }
+
+        // how far the card reaches from the left edge: bottom chrome that stays
+        // clear of that column never has to reserve space against it
+        const cardW = (card && card.getBoundingClientRect().width) ||
+            Math.min(322, Math.max(216, vw * 0.23));
+        const reach = (parseFloat(getComputedStyle(log).paddingLeft) || 24) + cardW + 12;
+
+        // how much of the bottom the given element claims, if it intrudes here.
+        // Measured from the column's own top edge so a scrolled document cannot
+        // skew the band.
+        const base = log.getBoundingClientRect().top;
+        function claim(el) {
+            const r = el ? el.getBoundingClientRect() : null;
+            return r && r.height && r.left < reach ? (base + field) - r.top : 0;
+        }
+
+        let bottom = Math.max(56, claim(hint) + 14, claim(dock) + 14);
+        const hintR = hint ? hint.getBoundingClientRect() : null;
+        if (hintR && hintR.height && log.classList.contains('show') && field - top - bottom < 250) {
+            hint.classList.add('tucked');
+            bottom = Math.max(56, claim(dock) + 14);
+        }
+        log.style.setProperty('--log-top', top.toFixed(0) + 'px');
+        log.style.setProperty('--log-bottom', bottom.toFixed(0) + 'px');
+        // and if the corridor left between the chrome is not even worth a card,
+        // the panel stays away instead of showing a sliver
+        log.classList.toggle('squeezed', tight || field - top - bottom < 130);
+    }
+
+    /* ================================================================
+       POLAR HELPERS FOR THE ENGRAVED GAUGES
+       ================================================================ */
+    function pol(cx, cy, r, deg) {
+        const a = (deg - 90) * Math.PI / 180;
+        return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+    }
+
+    function arcPath(cx, cy, r, d0, d1) {
+        const p0 = pol(cx, cy, r, d0), p1 = pol(cx, cy, r, d1);
+        const large = Math.abs(d1 - d0) > 180 ? 1 : 0;
+        return 'M' + p0[0].toFixed(2) + ' ' + p0[1].toFixed(2) + ' A' + r + ' ' + r + ' 0 ' + large + ' 1 ' + p1[0].toFixed(2) + ' ' + p1[1].toFixed(2);
+    }
+
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    function svgEl(tag, attrs) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const k in attrs) el.setAttribute(k, attrs[k]);
+        return el;
+    }
+
+    /* ---------- the three small meters across the top of the plate ---------- */
+    const METERS = [
+        { id: 'cook',    cap: 'Cook index',    digits: v => v.toFixed(2) },
+        { id: 'deficit', cap: 'Worst deficit', digits: v => (v > 0.9995 ? '0' : '-' + Math.round((1 - v) * 100)) + '%' },
+        { id: 'depth',   cap: 'Realised layer', digits: v => Math.round(v * 4) + ' / 4' }
+    ];
+
+    const meters = {};
+
+    function buildMeters() {
+        const row = document.getElementById('meterRow');
+        row.innerHTML = '';
+        meters.cook = meters.deficit = meters.depth = null;
+        for (const spec of METERS) {
+            const box = document.createElement('div');
+            box.className = 'meter';
+            const face = document.createElement('div');
+            face.className = 'face';
+            const svg = svgEl('svg', { viewBox: '15 10 70 41' });
+            svg.appendChild(svgEl('path', { d: arcPath(50, 46, 34, -75, 75), class: 'arc' }));
+            svg.appendChild(svgEl('path', { d: arcPath(50, 46, 34, -75, -45), class: 'zone-bad' }));
+            svg.appendChild(svgEl('path', { d: arcPath(50, 46, 34, 45, 75), class: 'zone-ok' }));
+            for (let i = 0; i <= 10; i++) {
+                const deg = -75 + i * 15;
+                const a = pol(50, 46, 34, deg), b = pol(50, 46, 34 - (i % 5 ? 5 : 9), deg);
+                svg.appendChild(svgEl('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'tick' + (i % 5 ? '' : ' major') }));
+            }
+            const needle = svgEl('line', { x1: 50, y1: 46, x2: 50, y2: 15, class: 'needle', transform: 'rotate(-75 50 46)' });
+            svg.appendChild(needle);
+            svg.appendChild(svgEl('circle', { cx: 50, cy: 46, r: 3, fill: '#2a2118' }));
+            face.appendChild(svg);
+            const digits = document.createElement('div');
+            digits.className = 'digits';
+            digits.textContent = spec.digits(0);
+            face.appendChild(digits);
+            box.appendChild(face);
+            const cap = document.createElement('div');
+            cap.className = 'nameplate cap';
+            cap.textContent = spec.cap;
+            box.appendChild(cap);
+            row.appendChild(box);
+            meters[spec.id] = { needle: needle, digits: digits, spec: spec, value: 0 };
+        }
+    }
+
+    function setMeter(id, v) {
+        const m = meters[id];
+        if (!m) return;
+        const c = Math.max(0, Math.min(1, v));
+        // ease the visible needle toward its goal so it behaves like a real coil
+        m.value = m.value + (c - m.value) * 0.35;
+        m.needle.setAttribute('transform', 'rotate(' + (-75 + m.value * 150).toFixed(1) + ' 50 46)');
+        m.digits.textContent = m.spec.digits(c);
+    }
+
+    /* ---------- the big central dial ---------- */
+    function buildDialTicks() {
+        const host = document.getElementById('dialTicks');
+        if (!host) return;
+        host.innerHTML = '';
+        host.appendChild(svgEl('path', { d: arcPath(100, 170, 46, -60, 60), stroke: '#4a3a17', 'stroke-width': 1.4, fill: 'none' }));
+        for (let i = 0; i <= 10; i++) {
+            const deg = -60 + i * 12;
+            const a = pol(100, 170, 46, deg), b = pol(100, 170, 46 - (i % 5 ? 6 : 12), deg);
+            host.appendChild(svgEl('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], 'stroke-width': i % 5 ? 1.2 : 2.2 }));
+        }
+        const bad = document.getElementById('dialZoneBad'), ok = document.getElementById('dialZoneOk');
+        if (bad) bad.setAttribute('d', arcPath(100, 170, 46, -60, -20));
+        if (ok) ok.setAttribute('d', arcPath(100, 170, 46, 40, 60));
+    }
+
+    /* ================================================================
+       THE KNOB BANK: one knob per required quality, laid out on
+       concentric arcs -- shallow layers nearest the dial.
+       ================================================================ */
+    const knobEls = {};
+    const dragState = { name: null, startY: 0, startV: 0, from: 0, active: false };
+
+    function knobKind(layer) { return layer === 0 ? 'red' : layer === 1 ? 'turq' : ''; }
+
+    function buildPlate() {
+        const layer = document.getElementById('knobLayer');
+        if (!layer) return;
+        const req = requiredOf(state.target);
+
+        /* How many virtues this target needs decides how big its knobs and
+           their engraving may be. Applied on every visit, so a four-ingredient
+           cook never inherits the cramped sizing of a twelve-ingredient one. */
+        const spec = ringSpec(req.length);
+        const plate = layer.closest('.plate');
+        if (plate) {
+            plate.style.setProperty('--knob', 'calc(var(--u) * ' + spec.knob + ')');
+            plate.style.setProperty('--slot', 'calc(var(--u) * ' + spec.slot + ')');
+            plate.style.setProperty('--cap', spec.cap);
+            plate.style.setProperty('--val', spec.val);
+        }
+
+        // rebuild only when the required set changed
+        const sig = req.join('|');
+        if (layer.dataset.sig === sig) { syncKnobs(); return; }
+        layer.dataset.sig = sig;
+        layer.innerHTML = '';
+        for (const k in knobEls) delete knobEls[k];
+
+        for (const name of req) {
+            const slot = document.createElement('div');
+            slot.className = 'knob-slot';
+            slot.dataset.q = name;
+            slot.tabIndex = 0;
+            slot.innerHTML =
+                '<span class="dial-ticks"></span>' +
+                '<div class="knob ' + knobKind(ALGEBRA[name].layer) + '"></div>' +
+                '<div class="cap">' + name + '</div>' +
+                '<div class="val">0%</div>';
+            layer.appendChild(slot);
+            knobEls[name] = { slot: slot, knob: slot.querySelector('.knob'), val: slot.querySelector('.val') };
+            bindKnob(slot);
+        }
+        placeKnobs(req);
+        syncKnobs();
+    }
+
+    // The plate reserves its top band for the gauges and its bottom for the
+    // big button, so the knobs run down the two flanks, alternating sides in
+    // dependency order. They zig-zag between two radii so the ring can hold six
+    // knobs down one flank without crowding.
+    /*
+       ringSpec is what makes the ring answer to the cook. Fewer ingredients
+       means more free metal, so the knobs, their engraving and the sweep they
+       sit in all grow together. The radii are not decoration: a slot box must
+       keep its inner corner outside the central dial (radius 0.23 of the plate),
+       its top below the gauge band (which ends near 0.235 measured from the top
+       edge) and its outer edge inside the bezel (0.482). Working the corner
+       distance out for each knob size is what sets rA, and the sweep is opened
+       no further than that corner allows -- a big knob near 12 o'clock would
+       otherwise bite into the gauges.
+       On the crowded tiers the radial stagger between neighbours is what buys
+       room for their readout line: two knobs down one flank sit at different
+       radii, so widening that step separates them without pushing the whole
+       ring into the bezel.
+    */
+    function ringSpec(n) {
+        if (n <= 4)  return { knob: 10.4, slot: 17.5, cap: 2.15, val: 2.4, a0: 65, a1: 126, rA: 0.36, rB: 0.4 };
+        if (n <= 6)  return { knob: 8.8, slot: 15, cap: 1.95, val: 2.15, a0: 60, a1: 130, rA: 0.335, rB: 0.385 };
+        if (n <= 8)  return { knob: 7.4, slot: 13.2, cap: 1.8, val: 2, a0: 57, a1: 135, rA: 0.325, rB: 0.386 };
+        if (n <= 10) return { knob: 6.6, slot: 11.8, cap: 1.7, val: 1.9, a0: 55, a1: 138, rA: 0.312, rB: 0.4 };
+        return { knob: 6.1, slot: 11, cap: 1.6, val: 1.8, a0: 53, a1: 140, rA: 0.308, rB: 0.406 };
+    }
+
+    function placeKnobs(req) {
+        const spec = ringSpec(req.length);
+        const right = [], left = [];
+        req.forEach(function (name, i) { (i % 2 ? left : right).push(name); });
+
+        function arc(list, sign) {
+            const k = list.length;
+            list.forEach(function (name, i) {
+                const el = knobEls[name];
+                if (!el) return;
+                const deg = k === 1 ? sign * 62 : sign * (spec.a0 + i * (spec.a1 - spec.a0) / (k - 1));
+                const rad = (i % 2 ? spec.rB : spec.rA) + (ALGEBRA[name].layer % 2 ? 0.012 : 0);
+                const a = deg * Math.PI / 180;
+                el.slot.style.setProperty('--x', (50 + Math.sin(a) * rad * 100).toFixed(2) + '%');
+                el.slot.style.setProperty('--y', (50 - Math.cos(a) * rad * 100).toFixed(2) + '%');
+            });
+        }
+        arc(right, 1);
+        arc(left, -1);
+    }
+
+    function syncKnobs() {
+        const req = requiredOf(state.target);
+        for (const name of req) {
+            const el = knobEls[name];
+            if (!el) continue;
+            const v = level(name);
+            el.knob.style.setProperty('--turn', (-135 + v * 270).toFixed(1) + 'deg');
+            el.val.textContent = Math.round(v * 100) + '% / ' + Math.round(tau(name) * 100);
+            const met = v >= tau(name) - 0.001;
+            el.slot.classList.toggle('reached', met);
+            el.slot.classList.toggle('shortfall', !met);
+        }
+    }
+
+    function setLevel(name, v) {
+        state.levels[name] = Math.max(0, Math.min(1, v));
+        syncKnobs();
+        syncCookUI();
+    }
+
+    function bindKnob(slot) {
+        const name = slot.dataset.q;
+        const knob = knobEls[name].knob;
+
+        knob.addEventListener('pointerdown', function (e) {
+            if (state.mimicking) return;
+            dragState.active = true;
+            dragState.name = name;
+            dragState.startY = e.clientY;
+            dragState.startV = level(name);
+            dragState.from = level(name);
+            knob.setPointerCapture(e.pointerId);
+            e.preventDefault();
+        });
+
+        knob.addEventListener('pointermove', function (e) {
+            if (!dragState.active || dragState.name !== name) return;
+            setLevel(name, dragState.startV + (dragState.startY - e.clientY) / 210);
+        });
+
+        function release() {
+            if (!dragState.active || dragState.name !== name) return;
+            dragState.active = false;
+            commitLevel(name, dragState.from);
+        }
+        knob.addEventListener('pointerup', release);
+        knob.addEventListener('pointercancel', release);
+
+        slot.addEventListener('keydown', function (e) {
+            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+            e.preventDefault();
+            const from = level(name);
+            setLevel(name, from + (e.key === 'ArrowUp' ? 0.02 : -0.02));
+            commitLevel(name, from);
+        });
+    }
+
+    function commitLevel(name, from) {
+        const to = level(name);
+        if (Math.abs(to - from) < 0.002) return;
+        recordTurn(name, from, to);
+        saveLevels();
+        syncCookUI();
+        injectMem(name, 0.28 + Math.min(0.4, Math.abs(to - from) * 2));
+    }
+
+    /* ================================================================
+       PLATE READOUTS + THE GATE
+       ================================================================ */
+    function worstRatio(req) {
+        let w = 1;
+        for (const q of req) w = Math.min(w, ratio(q));
+        return w;
+    }
+
+    function realisedDepth(req) {
+        const ok = req.filter(q => ratio(q) >= 0.999);
+        let best = 0;
+        for (const q of ok) if (ALGEBRA[q].components.every(c => req.indexOf(c) < 0 || ratio(c) >= 0.999)) best = Math.max(best, ALGEBRA[q].layer);
+        return best;
+    }
+
+    function syncCookUI() {
+        const req = requiredOf(state.target);
+        const ci = cookIndex(req);
+        const res = predictResult(req);
+
+        const txt = document.getElementById('rdIndex');
+        if (txt) txt.textContent = ci.toFixed(2);
+        const rq = document.getElementById('rdReq');
+        if (rq) rq.textContent = req.length;
+        const tn = document.getElementById('rdTurns');
+        if (tn) tn.textContent = state.turns.length;
+        const em = document.getElementById('rdEmerging');
+        if (em) em.textContent = res.name;
+        const wrap = document.getElementById('rdEmergingWrap');
+        if (wrap) wrap.classList.toggle('bad', !!res.negative);
+
+        const dial = document.getElementById('dial');
+        if (dial) dial.classList.toggle('met', ci >= 0.999);
+        const needle = document.getElementById('dialNeedle');
+        if (needle) needle.setAttribute('transform', 'rotate(' + (-60 + Math.min(1, ci) * 120).toFixed(1) + ' 100 170)');
+        const di = document.getElementById('dialIndex');
+        if (di) di.textContent = ci.toFixed(2);
+
+        setMeter('cook', ci);
+        setMeter('deficit', worstRatio(req));
+        setMeter('depth', realisedDepth(req) / 4);
+
+        const emerge = document.getElementById('emergeBtn');
+        if (emerge) emerge.classList.toggle('show', ci >= 0.999 && !state.playing);
+
+        const foot = document.getElementById('plateFoot');
+        if (foot && !state.mimicking) {
+            let worst = req[0], wr = 2;
+            for (const q of req) { if (ratio(q) < wr) { wr = ratio(q); worst = q; } }
+            foot.textContent = ci >= 0.999
+                ? 'target holds \u00b7 press print, or view the animation'
+                : 'starving ' + worst + ' \u00b7 ' + Math.round(level(worst) * 100) + '% of the ' + Math.round(tau(worst) * 100) + '% needed';
+        }
+        syncKnobs();
+        updateHint();
+        // the plan sheet tracks the knobs live, so the count moves as you cook
+        paintPlanStatus();
+    }
+
+    function updateHint() {
+        const req = requiredOf(state.target);
+        const el = document.getElementById('hintRings');
+        if (el) el.textContent = String(BANDS);
+        const idx = document.getElementById('plateTargetName');
+        if (idx) idx.textContent = state.target;
+    }
+
+    /* ================================================================
+       WEAKNESS INTAKE  ->  MOVE PLAN  ->  MIMIC
+       ================================================================ */
+    const scrim = () => document.getElementById('scrim');
+
+    function openDrawer(id) {
+        scrim().classList.add('open');
+        document.getElementById(id).classList.add('open');
+    }
+
+    function closeDrawers() {
+        scrim().classList.remove('open');
+        document.getElementById('intakeDrawer').classList.remove('open');
+        document.getElementById('planDrawer').classList.remove('open');
+    }
+
+    function openIntake() {
+        const req = requiredOf(state.target);
+        document.getElementById('intakeTarget').textContent = state.target;
+        const host = document.getElementById('intakeRows');
+        host.innerHTML = '';
+        for (const name of req) {
+            const v = Math.round(level(name) * 100);
+            const row = document.createElement('div');
+            row.className = 'intake-row' + (v < tau(name) * 100 ? ' weak' : '');
+            row.dataset.q = name;
+            row.innerHTML =
+                '<div class="qname">' + name + '<small>L' + ALGEBRA[name].layer + ' \u00b7 needs ' + Math.round(tau(name) * 100) + '% \u00b7 ' + (ANTAG[name] || '') + '</small></div>' +
+                '<input type="range" min="0" max="100" step="1" value="' + v + '" aria-label="your level in ' + name + '">' +
+                '<input type="number" class="pct" min="0" max="100" step="1" value="' + v + '">';
+            const rng = row.querySelector('input[type=range]');
+            const num = row.querySelector('.pct');
+            rng.addEventListener('input', function () {
+                num.value = rng.value;
+                row.classList.toggle('weak', +rng.value < tau(name) * 100);
+            });
+            num.addEventListener('input', function () {
+                const c = Math.max(0, Math.min(100, +num.value || 0));
+                rng.value = c;
+                row.classList.toggle('weak', c < tau(name) * 100);
+            });
+            host.appendChild(row);
+        }
+        openDrawer('intakeDrawer');
+    }
+
+    function lockEstimates() {
+        const rows = document.querySelectorAll('#intakeRows .intake-row');
+        for (const row of rows) {
+            const num = row.querySelector('.pct');
+            state.levels[row.dataset.q] = Math.max(0, Math.min(1, (+num.value || 0) / 100));
+        }
+        saveLevels();
+        const plan = buildPlan();
+        currentPlan = plan;
+        closeDrawers();
+        renderPlan(plan);
+        // the plan goes straight onto the panel beside the plate, so pressing
+        // plan leaves the steps up rather than only inside the drawer
+        showPlanLedger();
+        openDrawer('planDrawer');
+    }
+
+    function buildPlan() {
+        const req = requiredOf(state.target).slice().sort(function (a, b) {
+            return ALGEBRA[a].layer - ALGEBRA[b].layer || ratio(a) - ratio(b);
+        });
+        const moves = [];
+        for (const q of req) {
+            if (level(q) < tau(q) - 0.001) moves.push({ q: q, from: level(q), to: tau(q) });
+        }
+        return moves;
+    }
+
+    function renderPlan(moves) {
+        const host = document.getElementById('planList');
+        host.innerHTML = '';
+        if (!moves.length) {
+            host.innerHTML = '<div class="plan-line"><span class="n">\u2713</span> Every required level already holds.</div>';
+            document.getElementById('mimicBtn').disabled = true;
+            return;
+        }
+        document.getElementById('mimicBtn').disabled = false;
+        moves.forEach(function (mv, i) {
+            const line = document.createElement('div');
+            line.className = 'plan-line';
+            line.dataset.i = String(i);
+            line.innerHTML = '<span class="n">' + (i + 1) + '</span><span>' + mv.q +
+                ' <b>' + Math.round(mv.from * 100) + '% \u2192 ' + Math.round(mv.to * 100) + '%</b></span>' +
+                '<span class="delta">L' + ALGEBRA[mv.q].layer + ' \u00b7 \u03c4 ' + Math.round(tau(mv.q) * 100) + '%</span>';
+            host.appendChild(line);
+        });
+    }
+
+    let currentPlan = [];
+
+    function animateLevel(name, from, to, dur, done) {
+        const t0 = performance.now();
+        (function frame() {
+            const u = Math.min(1, (performance.now() - t0) / dur);
+            const e = u * u * (3 - 2 * u);
+            setLevel(name, from + (to - from) * e);
+            if (u < 1) requestAnimationFrame(frame);
+            else { setLevel(name, to); if (done) done(); }
+        })();
+    }
+
+    // the plate performs the plan itself: knobs turn in dependency order
+    function executePlan(moves) {
+        closeDrawers();
+        showView('cook');
+        if (!moves.length) { showToast('Nothing to do: the target already holds.'); return; }
+        state.mimicking = true;
+        state.playing = false;
+        let i = 0;
+        const lines = document.querySelectorAll('#planList .plan-line');
+
+        (function next() {
+            if (!state.mimicking) return;
+            if (i >= moves.length) {
+                state.mimicking = false;
+                setFoot('plan complete \u00b7 the target holds');
+                showToast('Mimicked ' + moves.length + ' moves \u2014 ' + state.target + ' is cooked.');
+                syncCookUI();
+                return;
+            }
+            const mv = moves[i];
+            if (lines[i]) lines[i].classList.add('doing');
+            setFoot('move ' + (i + 1) + '/' + moves.length + ' \u00b7 ' + mv.q + ' \u2192 ' + Math.round(mv.to * 100) + '%');
+            animateLevel(mv.q, level(mv.q), mv.to, 620, function () {
+                if (lines[i]) { lines[i].classList.remove('doing'); lines[i].classList.add('done'); }
+                recordTurn(mv.q, mv.from, mv.to);
+                saveLevels();
+                injectMem(mv.q, 0.5);
+                i++;
+                next();
+            });
+        })();
+    }
+
+    function setFoot(text) {
+        const el = document.getElementById('plateFoot');
+        if (el) el.textContent = text;
+    }
+
+    /* ================================================================
+       TOASTS, THEME, TARGET PICKER
+       ================================================================ */
+    let toastTimer = 0;
+
+    function showToast(msg) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+    }
+
+    function applyTheme(id, persist) {
+        state.theme = THEMES[id] ? id : 'egyptian';
+        document.body.dataset.theme = state.theme;
+        for (const btn of document.querySelectorAll('#themeSeg .chip-btn')) {
+            btn.classList.toggle('active', btn.dataset.themeId === state.theme);
+        }
+        // the same key index.html reads, in the same plain-string shape, so the
+        // two pages hold one theme rather than two. persist=false is used when
+        // the change came *from* that key, so adopting it never writes it back.
+        if (persist !== false) storeShared(KEYS.theme, state.theme);
+    }
+
+    function buildThemeSeg() {
+        const seg = document.getElementById('themeSeg');
+        seg.innerHTML = '';
+        for (const id of Object.keys(THEMES)) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'chip-btn';
+            b.dataset.themeId = id;
+            b.textContent = id;
+            b.addEventListener('click', function () { applyTheme(id); });
+            seg.appendChild(b);
+        }
+    }
+
+    function buildTargetSelects() {
+        for (const id of ['targetSelect', 'targetSelect2']) {
+            const sel = document.getElementById(id);
+            if (!sel) continue;
+            sel.innerHTML = '';
+            for (let l = 0; l < BANDS; l++) {
+                const grp = document.createElement('optgroup');
+                grp.label = 'L' + l + ' \u00b7 ' + LAYER_LABEL[l];
+                for (const n of namesInLayer(l)) {
+                    const opt = document.createElement('option');
+                    opt.value = n;
+                    opt.textContent = n;
+                    grp.appendChild(opt);
+                }
+                sel.appendChild(grp);
+            }
+            sel.value = state.target;
+            sel.addEventListener('change', function () { setTarget(sel.value); });
+        }
+    }
+
+    function setTarget(name) {
+        if (!ALGEBRA[name]) return;
+        state.target = name;
+        store(KEYS.target, name);
+        for (const id of ['targetSelect', 'targetSelect2']) {
+            const sel = document.getElementById(id);
+            if (sel && sel.value !== name) sel.value = name;
+        }
+        const layer = document.getElementById('knobLayer');
+        if (layer) layer.dataset.sig = '';
+        buildPlate();
+        syncCookUI();
+        // a plan belongs to the target it was drawn for: changing target drops it
+        // and the panel goes back to the record
+        currentPlan = [];
+        ledger.dismissed = false;
+        renderLedger(state.turns, true);
+        showToast('Target set: ' + name + ' \u00b7 ' + requiredOf(name).length + ' qualities required');
+    }
+
+    /* ================================================================
+       FRAME LOOP
+       ================================================================ */
+    function tick() {
+        const now = performance.now();
+        const dt = Math.min(0.05, (now - (tick.last || now)) / 1000);
+        tick.last = now;
+        wheel.base += dt * wheel.rate * spin.rate;
+        decayMem(dt);
+
+        if (state.view === 'start') {
+            wheelGeo = drawWheel(document.getElementById('wheelCanvas'), 'full');
+            drawMembrane(document.getElementById('membraneCanvas'));
+            drawFx(document.getElementById('fxCanvas'));
+        } else {
+            drawWheel(document.getElementById('cookWheelCanvas'), 'lite');
+        }
+        requestAnimationFrame(tick);
+    }
+
+    /* ================================================================
+       BOOT
+       ================================================================ */
+    function wire() {
+        document.getElementById('goCook').addEventListener('click', function () { showView('cook'); });
+        document.getElementById('backToWheel').addEventListener('click', function () { showView('start'); });
+        document.getElementById('goIntake').addEventListener('click', openIntake);
+        document.getElementById('goIntake2').addEventListener('click', openIntake);
+        document.getElementById('intakeCancel').addEventListener('click', closeDrawers);
+        document.getElementById('intakeLock').addEventListener('click', lockEstimates);
+        document.getElementById('planClose').addEventListener('click', closeDrawers);
+        document.getElementById('mimicBtn').addEventListener('click', function () { executePlan(currentPlan); });
+        document.getElementById('scrim').addEventListener('click', closeDrawers);
+
+        document.getElementById('replayLast').addEventListener('click', function () {
+            playTurns(state.turns);
+        });
+        document.getElementById('emergeBtn').addEventListener('click', function () {
+            // no forced stepDur: playTurns paces itself from the beats, so the
+            // last turns stay readable even when there are many of them. Twenty
+            // is the ceiling of a cook plan, so a whole recipe always replays.
+            playTurns(state.turns.slice(-20));
+        });
+        document.getElementById('playStop').addEventListener('click', stopPlayback);
+
+        // the ledger can be put away without erasing the recorder
+        document.getElementById('stepLogClear').addEventListener('click', function () {
+            ledger.dismissed = true;
+            document.getElementById('stepLog').classList.remove('show');
+            sizeStepLogBands();
+        });
+
+        // either arrow tab folds the whole control group away, and opens it again
+        ['dockFoldUp', 'dockFoldDown'].forEach(function (id) {
+            const tab = document.getElementById(id);
+            if (tab) tab.addEventListener('click', function () {
+                const dock = document.getElementById('startDock');
+                setDockFold(!dock.classList.contains('folded'));
+            });
+        });
+
+        document.getElementById('commitBtn').addEventListener('click', function () {
+            const req = requiredOf(state.target);
+            const res = predictResult(req);
+            // a manual print carries the same big reading a drop leaves behind:
+            // the minimum the hungriest required quality still has to clear
+            let worst = req[0], wr = 2;
+            for (const q of req) { if (ratio(q) < wr) { wr = ratio(q); worst = q; } }
+            res.need = needOf(worst);
+            res.needWho = worst;
+            res.needMet = wr >= 0.999;
+            setPrint(res, true);
+            injectMem(res.name, 0.8);
+            showToast('Printed ' + res.name + ' on the membrane');
+        });
+
+        document.getElementById('wipePrint').addEventListener('click', function () {
+            state.print = null;
+            savePrint();
+            clearTurns();
+            paintPrint(true);
+            injectMem('Unity', 1.1);
+            showToast('Membrane wiped \u2014 recorder cleared');
+            syncCookUI();
+        });
+
+        document.getElementById('autoFillBtn').addEventListener('click', function () {
+            const req = requiredOf(state.target);
+            for (const q of req) {
+                const from = level(q);
+                state.levels[q] = tau(q);
+                if (Math.abs(tau(q) - from) > 0.002) recordTurn(q, from, tau(q));
+            }
+            saveLevels();
+            syncCookUI();
+            injectMem(state.target, 1.0);
+            showToast('Filled every required level to \u03c4 \u2014 ' + req.length + ' turns recorded');
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') { closeDrawers(); stopPlayback(); }
+        });
+        window.addEventListener('resize', layout);
+
+        /* the console and the kiln are one app in two files: when a shared
+           setting changes while both are open, pick it up instead of drifting */
+        window.addEventListener('storage', function (e) {
+            if (!e.key) return;
+            if (e.key === KEYS.theme) {
+                const id = readShared(KEYS.theme, state.theme);
+                if (THEMES[id] && id !== state.theme) applyTheme(id, false);
+            } else if (e.key === KEYS.textScale || e.key === KEYS.speed) {
+                applySharedSettings();
+                layout();
+            }
+        });
+    }
+
+    // the recorder only ever replays what the user actually cooked; an empty
+    // recorder is reported as empty rather than padded with invented turns
+
+    function boot() {
+        loadState();
+        // the console's settings are read before anything is measured, so the
+        // plate is laid out at the text size the user chose on either page
+        applySharedSettings();
+        buildThemeSeg();
+        applyTheme(state.theme);
+        buildTargetSelects();
+        buildMeters();
+        buildDialTicks();
+        wire();
+        buildPlate();
+        // at opening the membrane always carries something: the last thing
+        // printed, or the pure target if nothing has been cooked yet
+        if (state.print) paintPrint(false);
+        else setPrint(predictResult(requiredOf(state.target)), false);
+        // whatever the recorder still holds is on the panel before anything is
+        // replayed, so a step never depends on the animation to be remembered
+        renderLedger(state.turns, true);
+        syncCookUI();
+        layout();
+        requestAnimationFrame(tick);
+    }
+
+    boot();
+</script>
+</body>
+</html>

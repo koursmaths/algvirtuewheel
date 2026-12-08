@@ -2251,9 +2251,10 @@
                 height: auto;
                 min-height: 0;
             }
-            /* The wheel is the backdrop of the stacked layout too, so it never
-               reserves a row of its own. */
-            .screen-wheel { min-height: 0; }
+            /* The wheel gets a row of its own in the stacked layout. It used
+               to span every row as a backdrop, which let the side screens sit
+               on top of the middle screen and hide the wheel entirely. */
+            .screen-wheel { grid-area: wheel; min-height: 440px; }
             .stack-viewport { height: 620px; }
             /* Stacked screens are read head-on: the hinge is dropped. */
             .screen-hist, .screen-meter, .screen-dist, .screen-ctrl { transform: none; }
@@ -2586,7 +2587,7 @@
         };
 
         const antagonists = {
-            "Love": "Indifference", "Trust": "Suspicion", "Strength": "Weakness", "Humility": "Arrogance",
+            "Love": "Fear", "Trust": "Suspicion", "Strength": "Weakness", "Humility": "Arrogance",
             "Compassion": "Cruelty", "Loyalty": "Betrayal", "Honesty": "Deceit", "Patience": "Impulsivity",
             "Gratitude": "Entitlement", "Courage": "Cowardice", "Peace": "Turmoil", "Joy": "Sorrow",
             "Hope": "Despair", "Equity": "Inequity", "Justice": "Injustice", "Morality": "Corruption",
